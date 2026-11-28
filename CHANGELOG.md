@@ -8,6 +8,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Favourites: also shows the favourite library playlists, after the albums.
 - Album popup: a click on the cover shows it in full screen.
 - Library: after a rescan or a favourite changed in another app, the albums are read again without reconnecting.
+- Fix: the album popup no longer briefly shows the cover of the album opened before.
 - Fix: an album popup without tracks (e.g. during a library rescan) shows "No tracks" and is read again when opened next.
 - Fix: on touch screens the IP address can be typed, fields no longer zoom and landscape fits beside the camera.
 - Fix: on phones the cover sizes S, M and L show 3, 2 and 1 columns.

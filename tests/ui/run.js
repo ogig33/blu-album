@@ -2754,6 +2754,26 @@ test("POP-22 empty track list: message, not kept in the session cache", async (t
   eq(await trackRows(t), TD.TRK.map(trackRow), "tracks shown");
 });
 
+test("POP-23 popup shows no cover of the album opened before", async (t) => {
+  await t.all();
+  const [a, b] = await t.page.evaluate(() => {
+    const x = shown.find((s) => s.img),
+      y = shown.find((s) => s.img && s.img !== x.img);
+    return [x.key, y.key];
+  });
+  const open = (key) => t.page.evaluate((k) => void openAlbum(shown.find((x) => x.key === k)), key);
+  const blob = () => t.page.waitForFunction(() => /^blob:/.test(document.querySelector("#dimg").src || ""));
+  await open(a);
+  await blob();
+  await t.page.click("#close");
+  const late = t.player.state.hold(/^\/Artwork\?.*&width=3000&height=3000/);
+  await open(b);
+  await late.asked();
+  eq(await t.page.$eval("#dimg", (e) => e.getAttribute("src")), null, "no cover while the new one loads");
+  await late.release();
+  await blob();
+});
+
 test("POP-19 outdated failure of the album popup is dropped: track list, songs", async (t) => {
   await t.all();
   const [a, b] = TD.ALL.map((x) => x.browseKey);

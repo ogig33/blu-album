@@ -205,6 +205,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | POP-20 | Closed popup | Delayed HTTP 500 for album tracks, songs or playlist tracks; close the popup. Close and open another album at once | No error popup; the album opened at once still loads | – | – |
 | POP-21 | Cover in full screen | Popup of TD-ALB-LIB, click the loaded cover; click anywhere; Enter on the cover, Esc | Cover is a button (cursor zoom-in); the view shows it drawn in its own size, on a background in its colour, without a new `/Artwork` request; a click or Esc closes only the view, the popup stays open; with Enter the focus is on its close button | read | – |
 | POP-22 | Empty track list | Mock answers the album's `/Browse` once without tracks; close, open the album again | "No tracks" in the list, no error popup; opened again: `/Browse` requested again, tracks shown | – | – |
+| POP-23 | No cover of the album before | Open an album, wait for its cover, close; hold back the full-size `/Artwork` of another album, open it | No cover in the popup while it loads; then the new cover | – | – |
 
 ### 4.8 Search (SRH)
 

@@ -3429,7 +3429,9 @@ async function toggleFav(a) {
 // Play, add to queue and the favourite heart are on the cover in the grid, not in the popup.
 async function openAlbum(a) {
   zoomable(false); // until the new cover is loaded
-  showImg($("#dimg"), imgUrl(a.img, COVER_FULL));
+  const dimg = $("#dimg"), cu = imgUrl(a.img, COVER_FULL);
+  if (dimg.dataset.src !== cu) dimg.removeAttribute("src"); // not the cover of the album opened before
+  showImg(dimg, cu);
   $("#dt").textContent = a.t;
   const da = $("#da");
   da.textContent = a.pl ? "Playlist" : "";
