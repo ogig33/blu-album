@@ -8,6 +8,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Fix: screen readers announce the short confirmations (e.g. "Added to queue").
 - Progress strip: screen readers read the position as time; Home and End jump to the start and end of the track.
 - Fix: the covers in the footer and the album popup show the keyboard focus like every other button.
+- Fix: after the cover in full screen, the album popup no longer has a blue frame (Safari).
 
 ## 0.14.0
 - Album grid: covers appear faster, also after switching views or scrolling quickly.

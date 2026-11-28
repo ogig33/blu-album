@@ -894,6 +894,10 @@ button.cov {
 #dcov {
   cursor: default;
 }
+/* Focus ring inside the cover: the scrolling column of the popup would cut it off outside */
+#dcov:focus-visible {
+  outline-offset: -2px;
+}
 #dcov.zoom {
   cursor: zoom-in;
 }
@@ -4150,6 +4154,7 @@ function showCover(e) {
   c.getContext("2d").drawImage(img, 0, 0);
   c.setAttribute("aria-label", "Cover of " + $("#dt").textContent);
   ambient(img, $("#covdlg"));
+  $("#covdlg").returnValue = "";
   $("#covdlg").showModal();
   if (e?.detail > 0) $("#covclose").blur();
   fullWake();
@@ -4685,8 +4690,15 @@ $("#dimg").addEventListener("error", () => {
 });
 $("#dcov").onclick = showCover;
 // The cover in full screen closes with a click anywhere (the close button included) or Esc; the canvas is emptied.
-$("#covdlg").onclick = () => $("#covdlg").close();
-$("#covdlg").addEventListener("close", () => $("#covimg").width = 0);
+// Back in the popup, the focus is on its cover (after the keyboard: Esc, Enter / Space on the close button) or nowhere
+// (after a mouse click: no focus ring; WebKit would give the focus to the popup and draw a ring around it).
+$("#covdlg").onclick = (e) => $("#covdlg").close(e.detail > 0 ? "mouse" : "");
+$("#covdlg").addEventListener("close", () => {
+  $("#covimg").width = 0;
+  if (!$("#dlg").open) return;
+  if ($("#covdlg").returnValue === "mouse") document.activeElement?.blur();
+  else $("#dcov").focus();
+});
 $("#q").oninput = () => {
   clearTimeout(searchTimer);
   const n = $("#q").value.trim().length;
