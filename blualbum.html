@@ -831,8 +831,12 @@ button {
 .cv img[hidden] {
   display: none;
 }
-.cv[role=button] {
-  cursor: pointer;
+/* Covers that are buttons (footer, album popup): no frame or padding of a button */
+button.cv,
+button.cov {
+  display: block;
+  padding: 0;
+  border: 0;
 }
 /* ---------- Full-screen now playing ---------- */
 /* Covers everything above the footer: cover left half, title / artist / album right half.
@@ -887,6 +891,9 @@ button {
 /* ---------- Cover in full screen ----------
    Opened by a click on the loaded cover of the album popup (#dcov.zoom); a dialog above the popup. The cover is
    drawn at most in its own size (no blurry enlargement of small covers), within 90 % of the window. */
+#dcov {
+  cursor: default;
+}
 #dcov.zoom {
   cursor: zoom-in;
 }
@@ -1901,7 +1908,7 @@ dialog * {
   <button id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="dl">
     <div class="dleft">
-      <div class="cov" id="dcov" title="Show cover in full screen" aria-label="Show cover in full screen"><img id="dimg" alt=""></div>
+      <button type="button" class="cov" id="dcov" title="Show cover in full screen" aria-label="Show cover in full screen" disabled><img id="dimg" alt=""></button>
       <div class="info"><h2 id="dt"></h2><div class="meta"><p><span id="da"></span><span id="dy"></span></p><p id="dlen"></p></div></div>
     </div>
     <div class="dright">
@@ -1959,7 +1966,7 @@ dialog * {
     <button id="pp" class="ib fill lg" aria-label="Play/Pause"></button>
     <button id="sk" class="ib lg" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M18 5.5v13" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
   </div>
-  <div class="cv" id="cvb" role="button" tabindex="0" aria-label="Show full-screen player" title="Full-screen player"><img id="cov" alt="" hidden></div>
+  <button type="button" class="cv" id="cvb" aria-label="Show full-screen player" title="Full-screen player"><img id="cov" alt="" hidden></button>
   <div class="np" aria-live="polite">
     <div class="nt"><span id="nt1"></span><span id="nq" class="q" hidden></span></div>
     <div class="na"><span id="nt2"></span><span id="fy"></span></div>
@@ -3911,6 +3918,9 @@ function tickProg() {
   p.setAttribute("aria-disabled", !canSeek());
   p.setAttribute("aria-valuemax", Math.round(pos.total));
   p.setAttribute("aria-valuenow", Math.round(c));
+  // Read by screen readers instead of the seconds, e.g. "2:17 of 4:05"
+  if (pos.total > 0) p.setAttribute("aria-valuetext", fmtTime(c) + " of " + fmtTime(pos.total));
+  else p.removeAttribute("aria-valuetext");
 }
 // Seeks within the current track (only when the player reports canSeek).
 async function seekTo(sec) {
@@ -4123,17 +4133,15 @@ function fullWake() {
   clearTimeout(fIdleT);
   fIdleT = setTimeout(() => document.body.classList.add("fidle"), 2500);
 }
-// The cover of the album popup can be shown in full screen (once it is loaded): pointer, role and keyboard focus.
+// The cover of the album popup (a button) can be shown in full screen once it is loaded: zoom pointer, enabled.
 function zoomable(on) {
   const c = $("#dcov");
   c.classList.toggle("zoom", on);
-  c.tabIndex = on ? 0 : -1;
-  if (on) c.setAttribute("role", "button");
-  else c.removeAttribute("role");
+  c.disabled = !on;
 }
 // Shows the cover of the album popup in full screen: drawn from the loaded image (nothing is requested again)
 // at most in its own size, on a background in its colour. Opened with the mouse, the close button gets no focus
-// ring (like the album popup); with the keyboard it keeps the focus.
+// ring (like the album popup); with the keyboard (a click with detail 0) it keeps the focus.
 function showCover(e) {
   const img = $("#dimg"), c = $("#covimg");
   if (!$("#dcov").classList.contains("zoom") || !img.naturalWidth) return;
@@ -4143,7 +4151,7 @@ function showCover(e) {
   c.setAttribute("aria-label", "Cover of " + $("#dt").textContent);
   ambient(img, $("#covdlg"));
   $("#covdlg").showModal();
-  if (e?.type === "click") $("#covclose").blur();
+  if (e?.detail > 0) $("#covclose").blur();
   fullWake();
 }
 // Sets the background colour of a full-screen view or the album popup (--amb of f) from the cover: the most frequent strong hue
@@ -4542,11 +4550,12 @@ $("#prog").addEventListener("pointermove", (e) => {
   const r = $("#prog").getBoundingClientRect();
   $("#prog").title = pos.total > 0 ? fmtTime(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * pos.total) + " / " + fmtTime(pos.total) : "";
 });
+// Keys of a slider: arrows ±5 s, Home to the start, End to the end of the track (seekTo() keeps 1 s before it).
 $("#prog").addEventListener("keydown", (e) => {
-  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-    e.preventDefault();
-    seekTo(curPos() + (e.key === "ArrowRight" ? 5 : -5));
-  }
+  const to = { ArrowRight: curPos() + 5, ArrowUp: curPos() + 5, ArrowLeft: curPos() - 5, ArrowDown: curPos() - 5, Home: 0, End: pos.total }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  seekTo(to);
 });
 $("#cov").onerror = () => {
   $("#cov").hidden = true;
@@ -4675,12 +4684,6 @@ $("#dimg").addEventListener("error", () => {
   $("#dlg").style.removeProperty("--amb");
 });
 $("#dcov").onclick = showCover;
-$("#dcov").onkeydown = (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    showCover();
-  }
-};
 // The cover in full screen closes with a click anywhere (the close button included) or Esc; the canvas is emptied.
 $("#covdlg").onclick = () => $("#covdlg").close();
 $("#covdlg").addEventListener("close", () => $("#covimg").width = 0);
@@ -4735,12 +4738,6 @@ try {
 } catch { // storage blocked: nothing to clean up
 }
 $("#cvb").onclick = () => showFull($("#full").hidden);
-$("#cvb").onkeydown = (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    showFull($("#full").hidden);
-  }
-};
 // Full-screen views (now playing, cover): any mouse movement shows their close button.
 document.addEventListener("mousemove", () => {
   if (document.body.classList.contains("full") || $("#covdlg").open) fullWake();

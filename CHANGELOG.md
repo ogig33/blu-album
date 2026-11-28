@@ -6,6 +6,8 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Fix: the search by composer no longer floods the player with requests when many composers match.
 - Fix: with the settings panel open, the keyboard and screen readers stay in the panel; closing it returns to the settings button.
 - Fix: screen readers announce the short confirmations (e.g. "Added to queue").
+- Progress strip: screen readers read the position as time; Home and End jump to the start and end of the track.
+- Fix: the covers in the footer and the album popup show the keyboard focus like every other button.
 
 ## 0.14.0
 - Album grid: covers appear faster, also after switching views or scrolling quickly.

@@ -2931,9 +2931,9 @@ test(
     await openLibAlbum(t);
     await t.page.waitForFunction(() => document.querySelector("#dcov").classList.contains("zoom"));
     eq(
-      await t.page.$eval("#dcov", (e) => [e.getAttribute("role"), e.tabIndex, getComputedStyle(e).cursor]),
-      ["button", 0, "zoom-in"],
-      "loaded cover is a button",
+      await t.page.$eval("#dcov", (e) => [e.tagName, e.disabled, getComputedStyle(e).cursor]),
+      ["BUTTON", false, "zoom-in"],
+      "loaded cover is a native button",
     );
     // full-size covers (grid covers may still load meanwhile)
     const covers = () => t.reqs(/^\/Artwork\?.*[?&]width=3000&/).length,
@@ -3601,9 +3601,12 @@ test("FTR-07 progress strip follows the position", async (t) => {
   const p = await t.page.$eval("#prog", (e) => ({
     now: +e.getAttribute("aria-valuenow"),
     max: +e.getAttribute("aria-valuemax"),
+    text: e.getAttribute("aria-valuetext"),
     w: parseFloat(e.style.getPropertyValue("--w")),
   }));
   ok(p.now >= +t.st("secs") && p.now <= p.max, "position from secs");
+  const mss = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+  eq(p.text, mss(p.now) + " of " + mss(p.max), "position as text for screen readers");
   ok(Math.abs(p.w - (p.now / p.max) * 100) < 1.5, `strip width ${p.w} %`);
   const step = () =>
     t.page.evaluate(() => {
@@ -3676,6 +3679,20 @@ test(
     await t.settle();
     const left = +t.cmds(/^\/Play\?seek=/)[1].split("=")[1];
     ok(left < right, `-5 s (${left})`);
+    const total = +(await t.page.getAttribute("#prog", "aria-valuemax"));
+    await t.page.keyboard.press("End");
+    await t.settle();
+    eq(t.cmds(/^\/Play\?seek=/)[2], "/Play?seek=" + (total - 1), "End: to the end of the track");
+    await t.page.keyboard.press("Home");
+    await t.settle();
+    eq(t.cmds(/^\/Play\?seek=/)[3], "/Play?seek=0", "Home: to the start of the track");
+    await t.page.keyboard.press("ArrowUp");
+    await t.settle();
+    const up = +t.cmds(/^\/Play\?seek=/)[4].split("=")[1];
+    ok(up >= 4 && up <= 7, `ArrowUp +5 s (${up})`);
+    await t.page.keyboard.press("ArrowDown");
+    await t.settle();
+    ok(+t.cmds(/^\/Play\?seek=/)[5].split("=")[1] < up, "ArrowDown -5 s");
   },
   { ...W, needs: ["library"] },
 );
@@ -4046,6 +4063,7 @@ test(
   async (t) => {
     await t.page.waitForFunction((x) => document.querySelector("#ft1").textContent === x, t.st("title1"));
     const focused = () => t.page.evaluate(() => document.activeElement.id);
+    eq(await t.page.$eval("#cvb", (e) => e.tagName), "BUTTON", "footer cover is a native button");
     await t.page.focus("#cvb");
     await t.page.keyboard.press("Enter");
     ok(await t.page.isVisible("#full"), "opened with Enter");
