@@ -2,7 +2,7 @@
 
 How to tag your music library and set up cover art for the best experience with BluAlbum – and with every other BluOS client.
 
-BluAlbum shows what the player has indexed: it reads no files itself and gets no album data from the internet. A well-tagged library with good covers is therefore the key to a good album wall.
+BluAlbum shows what the player has indexed: it reads no files itself and gets no album data from the internet. A well-tagged library with good covers is therefore the key to the best experience.
 
 ## Checklist
 
@@ -24,7 +24,8 @@ BluOS supports several options of integrating local music libraries. BluAlbum su
 | Favourites support | Yes | Yes | Yes | No (not supported by BluOS) |
 
 Recommendations:
-- keep your albums on a network share, or on a USB drive with "Enable Server Mode" on.
+- keep your albums on a network share, e.g. on a NAS, internet routers also sometimes support SMB shares
+- else, use a USB drive plugged into your player, "Enable Server Mode" on
 
 References:
 - https://support.bluos.net/hc/en-us/articles/360000469948-How-do-I-connect-music-on-my-NAS-PC-or-iTunes-Shared-Music-to-BluOS
@@ -53,7 +54,7 @@ BluOS reads the following tags. The last column says what BluAlbum does with the
 Recommendations:
 - A tagging app keeps tags and covers consistent across the whole library. There are several apps to help you with that, e.g. [MusicBrainz Picard](https://picard.musicbrainz.org/)
 - Use one folder per album, to fill the tags as described above
-- After tagging, let the player Reindex music collection
+- After tagging, let the player Reindex the music collection
 
 References:
 - https://support.bluos.net/hc/en-us/articles/360042352294-What-is-Metadata
@@ -72,6 +73,7 @@ BluAlbum lives from album covers. There are 2 options how BluOS handles cover ar
 
 
 Recommendations:
+- there are several apps that can help you find coverart, e.g. https://github.com/desbma/sacad
 - Save covers as a separate folder.jpg file in the album folder, below 600 KB (the resolution is not limited to 1200x1200 contrary to documentation)
 - Turn off "Optimize Artwork" in the BluOS Controller app
 - After changing the "Optimize Artwork" settings, it is best to rebuild the index on the player's diagnostics page.
