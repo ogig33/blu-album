@@ -2,6 +2,11 @@
 
 All notable changes to BluAlbum. Versions follow [semantic versioning](https://semver.org/): PATCH for fixes and visual changes, MINOR for new features.
 
+## Unreleased
+- Fix: the search by composer no longer floods the player with requests when many composers match.
+- Fix: with the settings panel open, the keyboard and screen readers stay in the panel; closing it returns to the settings button.
+- Fix: screen readers announce the short confirmations (e.g. "Added to queue").
+
 ## 0.14.0
 - Album grid: covers appear faster, also after switching views or scrolling quickly.
 - Album grid: scrolling stays smooth with very large libraries.

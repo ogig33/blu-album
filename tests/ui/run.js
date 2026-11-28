@@ -3442,6 +3442,52 @@ test("SRH-13 a view that finishes during a search waits until the search is clea
   }
 });
 
+// Composers found by the search (SRH-14): more than are read at a time
+const MANY_COMPOSERS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
+test(
+  "SRH-14 the composers found are read at most 3 at a time",
+  async (t) => {
+    // counts the composer menus asked at the same time (fetch() of the page)
+    await t.page.evaluate(() => {
+      const f = window.fetch;
+      let n = 0;
+      window.compMax = 0;
+      window.fetch = async (...a) => {
+        const c = /LocalMusic-Composer%3F/.test(String(a[0]));
+        if (c) window.compMax = Math.max(window.compMax, ++n);
+        try {
+          return await f(...a);
+        } finally {
+          if (c) n--;
+        }
+      };
+    });
+    await t.openSearch();
+    await t.page.fill("#q", TD.TERM);
+    await t.page.press("#q", "Enter");
+    await t.waitMsg(/ with “/);
+    for (const c of MANY_COMPOSERS)
+      eq(t.reqs(new RegExp("LocalMusic-Composer\\?composer=" + c)).length, 1, "menu of " + c);
+    const max = await t.page.evaluate(() => window.compMax);
+    ok(max >= 2 && max <= 3, "composer menus at a time: " + max);
+  },
+  {
+    overrides: [
+      {
+        match: /key=LocalMusic:Composer\/%2Flibrary%2Fv1%2FComposers%3Fexpr=/,
+        body:
+          '<browse type="composers">' +
+          MANY_COMPOSERS.map(
+            (c) =>
+              `<item browseKey="LocalMusic:MG/LocalMusic-Composer?composer=${c}" text="${c}" type="composer"></item>`,
+          ).join("") +
+          "</browse>",
+      },
+      { match: /MG\/LocalMusic-Composer\?/, delay: 300 },
+    ],
+  },
+);
+
 // ---------- 4.9 Player footer (FTR) ----------
 test(
   "FTR-01 FTR-03 now playing, quality tag, no source icon",
@@ -5021,6 +5067,12 @@ test(
   "SET-01 settings panel opens and closes (button, back, scrim, Esc)",
   async (t) => {
     const open = () => t.page.$eval("#side", (e) => e.classList.contains("open"));
+    // the page behind the panel: inert while it is open (no Tab, no screen reader)
+    const behind = () =>
+      t.page.evaluate(() =>
+        ["header", "#az", "#stl", "main", "#ctl", "#qside"].map((s) => document.querySelector(s).inert),
+      );
+    const focused = () => t.page.evaluate(() => document.activeElement.id);
     for (const [name, close] of [
       ["back button", () => t.page.click("#sclose")],
       ["scrim", () => t.page.mouse.click(VIEWPORT.width - 10, VIEWPORT.height / 2)],
@@ -5029,11 +5081,15 @@ test(
       await t.page.click("#gear");
       ok(await open(), "open before " + name);
       eq(await t.page.getAttribute("#gear", "aria-expanded"), "true", "aria-expanded");
+      eq(await behind(), [true, true, true, true, true, true], "page behind the panel inert");
+      eq(await focused(), "sclose", "focus in the panel");
       await t.settle(300);
       await close();
       await t.settle(300);
       ok(!(await open()), "closed with the " + name);
       eq(await t.page.getAttribute("#gear", "aria-expanded"), "false", "aria-expanded after " + name);
+      eq(await behind(), [false, false, false, false, false, false], "page usable again after " + name);
+      eq(await focused(), "gear", "focus back on the settings button after " + name);
     }
   },
   R,
@@ -5663,6 +5719,7 @@ test(
       ),
       "state attributes",
     );
+    eq(await t.page.getAttribute("#toast", "role"), "status", "toast announced as a status message");
     await t.page.focus("#az button");
     // Safari moves to buttons only with Option-Tab (its default setting "Press Tab to highlight each item" is off)
     await t.page.keyboard.press(t.key === "safari" ? "Alt+Tab" : "Tab");

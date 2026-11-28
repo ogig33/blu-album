@@ -22,7 +22,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | FAV | 4.5 Favourites | Heart on the cover, toggling via the player, no local favourites | 6 | 5 | 2 |
 | ART | 4.6 Artist view | Albums of an artist across sources, favourite state, cache, artist links (several artists, track artists) | 5 | 4 | 1 |
 | POP | 4.7 Album popup | Details, technical data, track list, playing a track, closing, cover in full screen | 22 | 11 | 4 |
-| SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 13 | 4 | 3 |
+| SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
 | FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 20 | 11 | 4 |
 | FUL | 4.10 Full screen | Full-screen now playing view, background from the cover, full-size cover | 7 | 5 | 1 |
 | QUE | 4.11 Queue panel | Pinning, list, remove, reorder (drag and drop, keyboard), shuffle, repeat, save as playlist, clear | 18 | 16 | 5 |
@@ -33,7 +33,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo | 4 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors | 3 | 3 | 3 |
-| | | **Total** | **197** | **131** | **49** |
+| | | **Total** | **198** | **131** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -225,6 +225,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | SRH-11 | Search areas | Chips Album / Artist / Composer in the search field; search “fugue” (data of SRH-10); switch Artist on, then Album off, then Artist off, then Composer on; reload; a chip with an empty field | Default only Album: title group, no library album list, no composer request. A chip change searches again at once: + Artist → title, album artist and track artist groups, library album list read once; − Album → album artist and track artist groups, list not read again; all off → hint “Select at least one search area.”, no search; only Composer → composer group, no albums list. Chip states stored across a reload; with an empty field a chip starts no search | – | – |
 | SRH-12 | Search button | Start; click the search button; search; Esc in the field; click the button, search, click the button again; show the field, search, click the clear button (×) of the field (Safari, Chrome) | Field hidden at the start, search, filter and queue button in this order. The button shows field and search areas with focus in the field and is highlighted in the accent colour while the field is shown; Esc or the button hides the field (focus back on the button), clears the term and restores the selected view (chip pressed, status line of the view, no request). Clear button (×): filled circle in the dim text colour in both designs; empties the field and restores the view, the field stays | read | – |
 | SRH-13 | View finishes during a search | Delayed answer or failure of artist (TD-ART), genre, CD, All, New, HD, Playlists; meanwhile search, then clear | Results stay; clearing shows the view or its error (with popup) | – | local |
+| SRH-14 | Composers read at a time | Search answer with a composers list of 6 composers, each composer's browse menu answers after 300 ms | Every composer's browse menu read once; at most 3 of them at a time | – | – |
 
 ### 4.9 Player footer (FTR)
 
@@ -308,7 +309,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| SET-01 | Open and close | Settings button opens; back button, click on the scrim, Esc close | Opens / closes; `aria-expanded` follows; Esc with an open popup closes only the popup (POP-12) | read | – |
+| SET-01 | Open and close | Settings button opens; back button, click on the scrim, Esc close | Opens / closes; `aria-expanded` follows; while open the page behind it (header, chip row, status line, grid, footer, queue panel) is inert and the focus is in the panel (back button; IP field when the form is shown); after closing the focus is back on the settings button; Esc with an open popup closes only the popup (POP-12) | read | – |
 | SET-02 | Chip switches, filter button | Section "Filter chips" (Quality, Decades, Genres, in the order of the chip row): switch genre and quality chips off; decade chips on and off (CHP-16); click the filter button in the header, reload, connect, click it again | No switch for the Playlists chip; only All, Favourites, New, Playlists visible, no separator; switched on again → chips back; decade chips hidden when switched off. Filter button: chip row shown by default (button highlighted in the accent colour); a click hides the whole chip row, the status line stays, button not highlighted; stored across a reload; a click shows the row again | read | local |
 | SET-03 | Switches are stored | After SET-02 / CHP-16, reload | Switches keep their state (decade chips on → built again after connecting) | read | – |
 | SET-04 | Cover size | Select S, M, L | Tile width and spacing between tiles S < M < L (phones: 3, 2, 1 columns), more space between rows than columns; stored as `tile`; pressed segment follows | read | – |
@@ -357,7 +358,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
 | LAY-01 | Readable texts, no horizontal scrolling | Every cover size in every design; Day and Night with pinned queue and open popup | Contrast ≥ 4.5 (WCAG AA) of album titles, now playing title, queue titles and artists, track count of the queue, status line, text of the selected chip, popup title and tracks; first track 8 px or more below the close button; no horizontal scrolling | read | local |
-| LAY-02 | Keyboard and screen reader labels | Queue pinned; all visible controls; Tab on the chip row | Every control has a name (`aria-label`, text, title or label); chips have `aria-pressed`, switches `aria-checked`, menu, filter and queue button `aria-expanded`; Tab moves to the next chip (Safari: Option-Tab, its default for buttons) | read | – |
+| LAY-02 | Keyboard and screen reader labels | Queue pinned; all visible controls; Tab on the chip row | Every control has a name (`aria-label`, text, title or label); chips have `aria-pressed`, switches `aria-checked`, menu, filter and queue button `aria-expanded`; the toast is a status message (`role="status"`, announced by screen readers); Tab moves to the next chip (Safari: Option-Tab, its default for buttons) | read | – |
 | LAY-03 | Favicon | Open the app (no connection) | `link rel="icon"` is an embedded SVG (`data:` URI, no request): double note knocked out of a circle, dark in light mode and cream in dark mode (`prefers-color-scheme`); the image loads; the tab shows it in Chrome, Edge and Firefox (Safari shows no favicon for `file://` pages) | read | – |
 | LAY-04 | Header logo | Open the app (no connection) | Settings button first, then the app logo (double note in a circle, text colour) left of the title "BluAlbum" | read | – |
 

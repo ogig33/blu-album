@@ -2029,7 +2029,7 @@ dialog * {
   <section id="libset" aria-live="polite"></section>
   <section id="about"><button type="button" id="aboutb" aria-haspopup="dialog" title="About this app"><span>About</span><span id="ver"></span></button></section>
 </aside>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <script>
 /*
  * BluAlbum – album player for BluOS devices
@@ -4112,7 +4112,7 @@ function showFull(open) {
   const back = !open && $("#full").contains(document.activeElement);
   $("#full").hidden = !open;
   document.body.classList.toggle("full", open);
-  $("#ctl").inert = open;
+  ctlInert();
   if (open) $("#fclose").focus();
   else if (back) $("#cvb").focus();
   fullWake();
@@ -4188,14 +4188,14 @@ async function searchAlbums(key) {
   return (await mapLimit(secs, 3, (x) => fetchAlbums(attr(x, "browseKey")))).flat();
 }
 // Albums with songs of the composers a search found: composers list (paged) -> each composer's browse menu ->
-// its link to the albums (2 requests per composer). The player's albums list of a search does not match
-// composers (API test E37).
+// its link to the albums (2 requests per composer, 3 composers at a time). The player's albums list of a search does
+// not match composers (API test E37).
 async function composerAlbums(key) {
   const comps = await fetchItems(key, "composer");
-  const lists = await Promise.all(comps.map(async (c) => {
+  const lists = await mapLimit(comps, 3, async (c) => {
     const link = items(await browse(attr(c, "browseKey"))).find((i) => attr(i, "type") === "link" && /:Album\//.test(attr(i, "browseKey")));
     return link ? fetchAlbums(attr(link, "browseKey")) : [];
-  }));
+  });
   return lists.flat();
 }
 // The same album: source, title and album artist (lists from /Browse and from /library/v1 compare alike).
@@ -4307,12 +4307,23 @@ async function search() {
 // Panel, settings switches, library stats and settings, about.
 
 // Opens / closes the settings panel (focus = focus the IP field).
+// While it is open, the page behind it is inert (no Tab, no screen reader); focus: the IP field when the form is shown,
+// else the back button. Closed, the focus goes back from the panel (or from nowhere: a click on the scrim, Safari's
+// click on a button) to the settings button.
 function panel(open, focus) {
+  const f = document.activeElement, back = !open && $("#side").classList.contains("open") && (!f || f === document.body || $("#side").contains(f));
   $("#side").classList.toggle("open", open);
   $("#scrim").classList.toggle("on", open);
   $("#gear").setAttribute("aria-expanded", open);
-  if (open && focus && !$("#cform").hidden) setTimeout(() => $("#ip").focus(), 260);
+  ["header", "#az", "#stl", "main", "#qside"].forEach((s) => $(s).inert = open);
+  ctlInert();
+  if (open && focus) {
+    if (!$("#cform").hidden) setTimeout(() => $("#ip").focus(), 260);
+    else $("#sclose").focus();
+  } else if (back) $("#gear").focus();
 }
+// The footer is inert while the settings panel or the full-screen view covers it.
+const ctlInert = () => $("#ctl").inert = $("#side").classList.contains("open") || !$("#full").hidden;
 function setTitle(n) {
   playerName = n || "";
   if (!$("#cline").hidden) $("#cname").textContent = playerName || "Connected";
@@ -4639,8 +4650,11 @@ document.addEventListener("keydown", (e) => {
   }
 });
 $("#go").onclick = connect;
+// Enter connects; its default is prevented, else it would press the settings button that gets the focus (panel()).
 $("#ip").onkeydown = (e) => {
-  if (e.key === "Enter") connect();
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  connect();
 };
 $("#close").onclick = () => $("#dlg").close();
 // A closed popup drops what is still loading. The event comes late: not when the next album is open already.
