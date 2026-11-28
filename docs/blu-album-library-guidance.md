@@ -73,7 +73,7 @@ BluAlbum lives from album covers. There are 2 options how BluOS handles cover ar
 
 
 Recommendations:
-- there are several apps that can help you find coverart, e.g. https://github.com/desbma/sacad
+- there are several apps that can help you find cover art, e.g. https://github.com/desbma/sacad
 - Save covers as a separate folder.jpg file in the album folder, below 600 KB (the resolution is not limited to 1200x1200 contrary to documentation)
 - Turn off "Optimize Artwork" in the BluOS Controller app
 - After changing the "Optimize Artwork" settings, it is best to rebuild the index on the player's diagnostics page.
