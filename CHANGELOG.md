@@ -7,6 +7,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Album grid: scrolling stays smooth with very large libraries.
 - Favourites: also shows the favourite library playlists, after the albums.
 - Album popup: a click on the cover shows it in full screen.
+- Album popup: tinted in the colour of the cover; source and quality moved to a footer line.
 - Library: after a rescan or a favourite changed in another app, the albums are read again without reconnecting.
 - Fix: the album popup no longer briefly shows the cover of the album opened before.
 - Fix: an album popup without tracks (e.g. during a library rescan) shows "No tracks" and is read again when opened next.

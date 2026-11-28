@@ -2754,7 +2754,7 @@ test("POP-22 empty track list: message, not kept in the session cache", async (t
   eq(await trackRows(t), TD.TRK.map(trackRow), "tracks shown");
 });
 
-test("POP-23 popup shows no cover of the album opened before", async (t) => {
+test("POP-23 popup shows no cover and no colour of the album opened before", async (t) => {
   await t.all();
   const [a, b] = await t.page.evaluate(() => {
     const x = shown.find((s) => s.img),
@@ -2762,16 +2762,63 @@ test("POP-23 popup shows no cover of the album opened before", async (t) => {
     return [x.key, y.key];
   });
   const open = (key) => t.page.evaluate((k) => void openAlbum(shown.find((x) => x.key === k)), key);
-  const blob = () => t.page.waitForFunction(() => /^blob:/.test(document.querySelector("#dimg").src || ""));
+  const loaded = () =>
+    t.page.waitForFunction(
+      () =>
+        /^blob:/.test(document.querySelector("#dimg").src || "") &&
+        document.querySelector("#dlg").style.getPropertyValue("--amb"),
+    );
   await open(a);
-  await blob();
+  await loaded();
   await t.page.click("#close");
   const late = t.player.state.hold(/^\/Artwork\?.*&width=3000&height=3000/);
   await open(b);
   await late.asked();
   eq(await t.page.$eval("#dimg", (e) => e.getAttribute("src")), null, "no cover while the new one loads");
+  eq(await t.page.$eval("#dlg", (e) => e.style.getPropertyValue("--amb")), "", "no colour while the new cover loads");
   await late.release();
-  await blob();
+  await loaded();
+});
+
+test("POP-24 footer line: source left, quality right; background in the colour of the cover", async (t) => {
+  await t.all();
+  await openLibAlbum(t);
+  await t.page.waitForFunction(() => document.querySelector("#dtech").textContent);
+  const r = await t.page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const f = box("#dlg .dfoot"),
+      s = box("#ds"),
+      d = box("#dtech");
+    return {
+      inFoot: !!document.querySelector("#dlg .dfoot > #ds + #dtech"),
+      left: Math.round(s.left - f.left),
+      right: Math.round(f.right - d.right),
+      below: f.top >= Math.max(box("#tracks").bottom, box("#dcov").bottom) - 1,
+    };
+  });
+  ok(r.inFoot, "source and technical data in the footer line");
+  ok(r.left > 0 && Math.abs(r.left - r.right) <= 1, `source left, technical data right: ${r.left} / ${r.right}`);
+  ok(r.below, "footer line below cover and tracks");
+  await t.page.waitForFunction(() => document.querySelector("#dlg").style.getPropertyValue("--amb"));
+  const [amb, cover, bg] = await t.page.evaluate(() => {
+    // the mock cover has one colour: its pixel is the expected ambient colour
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    const x = c.getContext("2d");
+    x.drawImage(document.querySelector("#dimg"), 0, 0, 1, 1);
+    const d = document.querySelector("#dlg");
+    return [
+      d.style.getPropertyValue("--amb"),
+      [...x.getImageData(0, 0, 1, 1).data.slice(0, 3)],
+      getComputedStyle(d).backgroundImage,
+    ];
+  });
+  const got = (amb.match(/\d+/g) || []).map(Number);
+  ok(
+    got.length === 3 && got.every((v, i) => Math.abs(v - cover[i]) <= 2),
+    `--amb ${amb} matches the cover rgb(${cover.join(" ")})`,
+  );
+  ok(bg.startsWith("linear-gradient"), "popup has the gradient background: " + bg);
 });
 
 test("POP-19 outdated failure of the album popup is dropped: track list, songs", async (t) => {

@@ -183,7 +183,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| POP-01 | Open from the cover or the title | Click the cover of TD-ALB-LIB; close; click its title | Popup with cover, title, artist link, source line (icon of the player from the `image` of TD-SRC, inverted in the light design, + source name of TD-SRC); "Loading tracks …" until the tracks arrive | – | – |
+| POP-01 | Open from the cover or the title | Click the cover of TD-ALB-LIB; close; click its title | Popup with cover, title, artist link, source in the footer line (icon of the player from the `image` of TD-SRC, inverted in the light design, + source name of TD-SRC); "Loading tracks …" until the tracks arrive | – | – |
 | POP-02 | Track list | Popup of TD-ALB-LIB | One row per track of TD-TRK: number without dot in its own column, some space, title, duration m:ss; no summary line above the tracks, no disc header; total time of TD-TRK in the album details (`#dlen`); request `/Browse` with `withContextMenuItems=0` | read | local |
 | POP-03 | No action buttons, no genre line | Popup open | No play / queue / heart button; no genre line | read | – |
 | POP-04 | Year | Popup of TD-ALB-LIB | Year = `date` of TD-SONGS on the artist line ("Artist · year"); different years shown as range "first–last" | read (part) | local |
@@ -205,7 +205,8 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | POP-20 | Closed popup | Delayed HTTP 500 for album tracks, songs or playlist tracks; close the popup. Close and open another album at once | No error popup; the album opened at once still loads | – | – |
 | POP-21 | Cover in full screen | Popup of TD-ALB-LIB, click the loaded cover; click anywhere; Enter on the cover, Esc | Cover is a button (cursor zoom-in); the view shows it drawn in its own size, on a background in its colour, without a new `/Artwork` request; a click or Esc closes only the view, the popup stays open; with Enter the focus is on its close button | read | – |
 | POP-22 | Empty track list | Mock answers the album's `/Browse` once without tracks; close, open the album again | "No tracks" in the list, no error popup; opened again: `/Browse` requested again, tracks shown | – | – |
-| POP-23 | No cover of the album before | Open an album, wait for its cover, close; hold back the full-size `/Artwork` of another album, open it | No cover in the popup while it loads; then the new cover | – | – |
+| POP-23 | No cover of the album before | Open an album, wait for its cover, close; hold back the full-size `/Artwork` of another album, open it | No cover and no cover colour (`--amb`) in the popup while it loads; then the new cover and its colour | – | – |
+| POP-24 | Footer line and cover colour | Popup of TD-ALB-LIB | Source (POP-01) at the left and quality tag with technical data (POP-05) at the right of a footer line below cover and tracks, same distance to the edges; once the cover is loaded, `--amb` of the popup = colour of the mock cover, background a gradient | – | – |
 
 ### 4.8 Search (SRH)
 

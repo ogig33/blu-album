@@ -31,6 +31,10 @@
   /* accent as text, focus ring and icon hover (darker in the light design for contrast); error text */
   --acct:#d3b062;
   --err:#ff8f8f;
+  /* album popup in the colour of the cover: lightness of the tint (near the background, so every text token stays
+     readable), at most this chroma (a grey, black or white cover gives no tint) */
+  --tint:.32;
+  --tint-c:.06;
   /* elevation: small controls on a cover / covers and round buttons / panels and the full-screen cover */
   --sh1:0 1px 3px rgba(0, 0, 0, .4);
   --sh2:0 4px 14px rgba(0, 0, 0, .35);
@@ -49,6 +53,7 @@
     --plicon:invert(1);
     --acct:#8a6508;
     --err:#b3261e;
+    --tint:.94;
     --sh1:0 1px 3px rgba(60, 45, 15, .3);
     --sh2:0 4px 14px rgba(60, 45, 15, .2);
     --sh3:0 16px 44px rgba(60, 45, 15, .3);
@@ -66,6 +71,7 @@
   --plicon:invert(1);
   --acct:#8a6508;
   --err:#b3261e;
+  --tint:.94;
   --sh1:0 1px 3px rgba(60, 45, 15, .3);
   --sh2:0 4px 14px rgba(60, 45, 15, .2);
   --sh3:0 16px 44px rgba(60, 45, 15, .3);
@@ -74,6 +80,8 @@
    Hover colours are mixed from the colour tokens above, so they follow the design. */
 :root {
   --hov:color-mix(in oklab, var(--ink) 12%, transparent);
+  /* hairline that stays visible on a tinted background (album popup) */
+  --hair:color-mix(in oklab, var(--ink) 16%, transparent);
   --panel-h:color-mix(in oklab, var(--ink) 8%, var(--panel));
   --acc-h:color-mix(in oklab, var(--acc) 85%, var(--bg));
   --sans:-apple-system, "Segoe UI", system-ui, sans-serif;
@@ -1071,7 +1079,6 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
 }
 #ds:empty {
   display: none;
@@ -1503,13 +1510,14 @@ button.card.ar:hover span,
 #dlen {
   font-variant-numeric: tabular-nums;
 }
-/* Quality tag(s) first, then the technical data (from /library/v1/Songs) */
+/* Quality tag(s) first, then the technical data (from /library/v1/Songs); right-aligned in the footer line */
 #dtech {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 4px 8px;
-  margin-top: 6px;
+  margin-left: auto;
   font-size: var(--fs-s);
   font-variant-numeric: tabular-nums;
 }
@@ -1562,16 +1570,44 @@ dialog,
 dialog * {
   overscroll-behavior: contain;
 }
-/* Two equal columns: cover with the album details below it on the left, the track list on the right.
-   --dh: maximum height of the popup, --dw: its width. The cover fills its column unless the popup
-   height is the limit (room is kept for the details below it); a longer track list scrolls. */
+/* Two equal columns: cover with the album details below it on the left, the track list on the right;
+   below them the footer line (source, quality). --df: height of the footer line, --dh: maximum height of the
+   columns (the popup without the footer line), --dw: width of the popup. The cover fills its column unless the
+   popup height is the limit (room is kept for the details below it); a longer track list scrolls.
+   Background: hue and chroma of the ambient colour of the cover (--amb, set by ambient() once the cover is loaded)
+   at the lightness --tint, as a gradient from the top left; without a colour (or in a browser without relative
+   colours) the plain theme background. */
 #dlg {
-  --dh: min(760px, 92dvh);
+  --df: 48px;
+  --dh: calc(min(760px, 92dvh) - var(--df));
   --dw: min(1120px, 94vw);
   width: var(--dw);
   max-width: none;
   max-height: none;
   overflow: hidden;
+  transition: --amb 1.2s;
+}
+@supports (color: oklch(from red l c h)) {
+  #dlg {
+    background: linear-gradient(160deg, oklch(from var(--amb) var(--tint) min(c, var(--tint-c)) h / alpha), transparent 75%), var(--bg);
+  }
+}
+#dlg .dfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: var(--df);
+  padding: 6px 24px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--hair);
+  color: var(--dim);
+}
+#dlg .dfoot p {
+  margin-block: 0;
+}
+#dlg .dfoot:has(#ds:empty):has(#dtech:empty) {
+  visibility: hidden;
 }
 #dlg .dl {
   display: grid;
@@ -1587,7 +1623,7 @@ dialog * {
   overflow-y: auto;
 }
 #dlg .dleft > .cov {
-  width: min(100%, calc(var(--dh) - 48px - 190px));
+  width: min(100%, calc(var(--dh) - 48px - 140px));
   margin: 0 auto 18px;
 }
 #dlg .info .meta {
@@ -1635,6 +1671,9 @@ dialog * {
   #dlg .dright {
     padding-top: 0;
   }
+  #dlg .dfoot {
+    padding: 6px 18px;
+  }
 }
 .info h2 {
   font: 600 26px/1.15 var(--serif);
@@ -1655,11 +1694,14 @@ dialog * {
   display: flex;
   gap: 10px;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--hair);
   padding: 9px 4px;
 }
-#tracks li.tr:hover {
-  background: var(--panel);
+/* only with a mouse: on a touch screen the hover would stay on the row a swipe started on */
+@media (hover: hover) {
+  #tracks li.tr:hover {
+    background: var(--hov);
+  }
 }
 #tracks .tp {
   position: absolute;
@@ -1860,12 +1902,13 @@ dialog * {
   <div class="dl">
     <div class="dleft">
       <div class="cov" id="dcov" title="Show cover in full screen" aria-label="Show cover in full screen"><img id="dimg" alt=""></div>
-      <div class="info"><h2 id="dt"></h2><div class="meta"><p><span id="da"></span><span id="dy"></span></p><p id="dlen"></p><p id="dtech"></p><p id="ds" class="ovl"></p></div></div>
+      <div class="info"><h2 id="dt"></h2><div class="meta"><p><span id="da"></span><span id="dy"></span></p><p id="dlen"></p></div></div>
     </div>
     <div class="dright">
       <ol id="tracks"></ol>
     </div>
   </div>
+  <div class="dfoot"><p id="ds" class="ovl"></p><p id="dtech"></p></div>
 </dialog>
 <!-- Cover in full screen (click on the cover of the album popup): the loaded cover drawn on a canvas, close button -->
 <dialog id="covdlg" aria-label="Cover">
@@ -3430,7 +3473,10 @@ async function toggleFav(a) {
 async function openAlbum(a) {
   zoomable(false); // until the new cover is loaded
   const dimg = $("#dimg"), cu = imgUrl(a.img, COVER_FULL);
-  if (dimg.dataset.src !== cu) dimg.removeAttribute("src"); // not the cover of the album opened before
+  if (dimg.dataset.src !== cu) { // neither the cover nor the colour of the album opened before
+    dimg.removeAttribute("src");
+    $("#dlg").style.removeProperty("--amb");
+  }
   showImg(dimg, cu);
   $("#dt").textContent = a.t;
   const da = $("#da");
@@ -4100,7 +4146,7 @@ function showCover(e) {
   if (e?.type === "click") $("#covclose").blur();
   fullWake();
 }
-// Sets the background colour of a full-screen view (--amb of f) from the cover: the most frequent strong hue
+// Sets the background colour of a full-screen view or the album popup (--amb of f) from the cover: the most frequent strong hue
 // (saturated, neither dark nor light), or the plain average for a grey cover. Without a readable cover
 // (null, or a cover of another host: the canvas is tainted) the theme background stays.
 function ambient(img, f = $("#full")) {
@@ -4604,9 +4650,16 @@ $("#dlg").addEventListener("close", () => {
 $("#dlg").onclick = (e) => {
   if (e.target === $("#dlg")) $("#dlg").close();
 };
-// Cover of the album popup: once loaded, a click or Enter / Space shows it in full screen.
-$("#dimg").addEventListener("load", () => zoomable(true));
-$("#dimg").addEventListener("error", () => zoomable(false));
+// Cover of the album popup: once loaded, it gives the popup its colour, and a click or Enter / Space shows it in
+// full screen.
+$("#dimg").addEventListener("load", () => {
+  zoomable(true);
+  ambient($("#dimg"), $("#dlg"));
+});
+$("#dimg").addEventListener("error", () => {
+  zoomable(false);
+  $("#dlg").style.removeProperty("--amb");
+});
 $("#dcov").onclick = showCover;
 $("#dcov").onkeydown = (e) => {
   if (e.key === "Enter" || e.key === " ") {
