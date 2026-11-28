@@ -124,7 +124,7 @@ Do not build these; when asked, point to the alternative.
 
 ## Decisions
 
-- **No genre in the album popup:** would be useful, but no endpoint gives the genre of an album; it would need the album lists of all genres (`genre=…&section=all`, 1 request per genre and source: 37 requests, 245 KB, about 2 s for the owner's library and USB drive).
+- **No genre in the album popup:** would be useful, but no endpoint gives the genre of an album, and no parameter adds it (checked 2026-11-28); it would need the album lists of all genres (`genre=…&section=all`, 1 request per genre and source: 37 requests, 245 KB, about 2 s for the owner's library and USB drive).
 - **No album link from the player bar and the queue:** `/Status` and `/Playlist` carry no album reference (no browse key, no album artist, no album id; `fn` leads to no album); a match by album title in the app would be too unreliable.
 - **No player controls in the album popup:** play / queue are on the cover in the album grid (hover); keeps the popup simple.
 - **No player controls in the full screen:** it covers the footer (inert meanwhile); the footer sliding in at the bottom edge irritated (removed 2026-11-26). Close: button at the top right, click, Esc.

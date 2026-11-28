@@ -1412,7 +1412,7 @@ Lists and cover art of the local library and the USB drive, answered by the libr
 
 - `service`: `LocalMusic` (local library) or the id of the USB drive (e.g. `1A2B_3C4D`); other services answer `<error>no collection</error>`.
 - Answered on port 11000 and on port 11004 (target of the redirects of the [service functions](#10-service-functions)).
-- The root of every answer carries `id`, `service` and all filters passed as attributes.
+- The root of every answer carries `id`, `service` and every parameter passed as attributes, also unknown ones (e.g. `extended="1"`).
 - `id` of the library is the version of the library index, the same in every answer: it changes when a rescan ends (also without changed files; the old value stays during the scan) and with every favourite added or removed. Compare it for equality only: the upper 16 bits count the favourite changes and start again at 0 after a rescan. USB: always `1`. The same value is `mid` of [`/Status`](#get-status).
 - Paging with `<nextlink>` (full URL of the next page).
 
@@ -1547,7 +1547,7 @@ GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&cate
 - Decades: the counts equal the `date` years of the letter sections; albums without a year tag are in no decade.
 - One `date` per album, also when its songs have different years.
 - **No compilation filter:** `compilation=1`, `compilations=1`, `category=COMPILATIONS`, `type=compilation` are ignored. The `compilation` tag is only in the songs of one album ([`/library/v1/Songs`](#get-libraryv1songs)); samplers are found only by their album artist (e.g. `artist=Various`).
-- **No genre per album** in any answer; it follows only from the album lists of all genres (`genre=…&section=all`, one request per genre).
+- **No genre per album** in any answer, and no parameter adds one (e.g. `withGenre`, `extended`, `details`, `full`, `fields`, `include`, `tags`, `verbose`); it follows only from the album lists of all genres (`genre=…&section=all`, one request per genre).
 - **Albums with `mqaBrowse` songs are in no quality list** (player bug): albums whose songs all have `<quality>mqaBrowse</quality>` are missing from `quality=hr`, `cd`, `mqa` and `mqaBrowse`, while `/library/v1/Songs` finds their songs with `quality=mqa`.
 
 ### `GET /library/v1/Artists`
@@ -1854,6 +1854,7 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 
 - Empty with only `service`, and with `genre` or `quality` alone.
 - `composer` wins over `artist`. No filter for other tags (e.g. `year`, `albumartist`, `discno`, `samplerate`).
+- No genre per song, and no parameter adds one (as in [`/library/v1/Albums`](#get-libraryv1albums)); `genre` with `album` and `artist` filters the songs (an unknown genre answers empty).
 - Paged lists (`section`, `genre`, `all`) lack the technical attributes and `songID`, `track`, `date`, `time`.
 - Songs are sorted by `discno`, then `track` – the order of the album track list of [`/Browse`](#get-browse).
 - Without `albumartist` the album artist is the `art` of the album in [`/library/v1/Albums`](#get-libraryv1albums).
