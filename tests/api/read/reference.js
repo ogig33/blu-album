@@ -1612,6 +1612,8 @@ request("V63 Browse paths of the library (favourites, songs, artists, composers,
         contextMenuKeys: has("contextMenuKey"),
         playURLs: has("playURL"),
         autoplayURLs: has("autoplayURL"),
+        durations: has("duration"),
+        emptySections: it.filter((t) => attr(t, "type") === "section" && !(Number(attr(t, "text2")) > 0)).length,
         links: Object.fromEntries(
           it.filter((t) => attr(t, "type") === "link").map((t) => [attr(t, "text"), attr(t, "browseKey")]),
         ),
@@ -1633,7 +1635,8 @@ request("V63 Browse paths of the library (favourites, songs, artists, composers,
       r.favLists = {};
       for (const [name, key] of Object.entries(r.fav.links)) r.favLists[name] = await browse(key);
     }
-    // Sections of songs, artists and composers, the first section, the menu of its first artist / composer
+    // Sections of albums; of songs, artists and composers also the first section, the menu of its first artist / composer
+    if (menu.Albums) r.albumSecs = await browse(menu.Albums);
     for (const name of ["Songs", "Artists", "Composers"]) {
       if (!menu[name]) continue;
       const secs = await browse(menu[name]);
@@ -1677,12 +1680,19 @@ request("V63 Browse paths of the library (favourites, songs, artists, composers,
       expect(r.favLists.Songs.type).to.equal("tracks");
       expect(r.favLists.Playlists.type).to.equal("playlists");
     });
-    test("Songs: sections, a section lists tracks without browseKey and autoplayURL", () => {
+    test("sections of albums, artists, songs, composers: only sections with entries", () =>
+      [r.albumSecs, r.Artists.secs, r.Songs.secs, r.Composers.secs].forEach((s) => {
+        expect(s.type).to.equal("sections");
+        expect(s.items).to.be.above(0);
+        expect(s.emptySections).to.equal(0);
+      }));
+    test("Songs: sections, a section lists tracks without browseKey, autoplayURL and duration", () => {
       expect(r.Songs.secs.type).to.equal("sections");
       expect(r.Songs.list.type).to.equal("tracks");
       expect(r.Songs.list.items).to.be.above(0);
       expect(r.Songs.list.browseKeys).to.equal(0);
       expect(r.Songs.list.autoplayURLs).to.equal(0);
+      expect(r.Songs.list.durations).to.equal(0);
       expect(r.Songs.list.playURLs).to.equal(r.Songs.list.items);
       expect(r.Songs.list.firstCm).to.match(/:CM\/LocalMusic-Song\?/);
     });

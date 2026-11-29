@@ -1014,11 +1014,11 @@ Tracks of an album:
   |---|---|
   | (none) | `type="menu"`: sources, playlists, inputs, radio (`browseKey`, `text`, `image`, `type`, `playURL`, `inputType`) |
   | `LocalMusic:` | Artists, Albums, Songs, Genres, Playlists, Composers, Favourites (USB: no Favourites) |
-  | `…bySection:Album/…` | `type="sections"`: one `item` per section with `browseKey`, `text`, `text2` = number of albums; USB lists only filled sections |
+  | `…bySection:Album/…` | `type="sections"`: one `item` per section with `browseKey`, `text`, `text2` = number of albums; only sections with entries (`#`, `A`–`Z`, a section per letter of another script, e.g. `Д`) |
   | `…bySection:Artist/…`, `…Song/…`, `…Composer/…` | like Album, with counts |
   | `…S:Album/…&section=A` | `type="albums"`: the albums of the section with `browseKey`, `contextMenuKey`, `playURL`, `text`, `text2`, `tracks`, `image` and favourite state |
   | `…S:Artist/…&section=A` | `type="artists"`: the artists of the section with `browseKey` (`LocalMusic:MG/LocalMusic-Artist?artist=…`) and `contextMenuKey` (`LocalMusic:CM/LocalMusic-Artist?artist=…`) |
-  | `…S:Song/…&section=A` | `type="tracks"` in pages (`nextKey`): `playURL`, `contextMenuKey` (`LocalMusic:CM/LocalMusic-Song?…`); no `browseKey`, **no `autoplayURL`** |
+  | `…S:Song/…&section=A` | `type="tracks"` in pages (`nextKey`): `playURL`, `contextMenuKey` (`LocalMusic:CM/LocalMusic-Song?…`); no `browseKey`, **no `autoplayURL`**, no `duration` |
   | `…S:Composer/…&section=A` | `type="composers"`: the composers of the section with `browseKey` (`LocalMusic:MG/LocalMusic-Composer?composer=…`) |
   | `LocalMusic:GG/Genres` | `type="genres"`: one `item` per genre with `browseKey` (`LocalMusic:MG/Genres?genre=…`), `contextMenuKey` (`LocalMusic:CM/LocalMusic-Genre?genre=…`), `text` and its `contextMenu` (`addAll-now`, `addAll-shuffle`) |
   | `LocalMusic:MG/Genres?genre=…` | `type="menu"`: links "Songs", "Artists", "Albums", "Composers" to the sections of the genre (`…bySection:Song/%2Flibrary%2Fv1%2FSongs%3Fgenre=…`, …) |
