@@ -993,7 +993,7 @@ Tracks of an album:
 | `browse` `nextKey`, `parentKey`, `playURL` | next page; parent list; play the whole list |
 | `category` (`text`, `nextKey`) | group of items in some answers |
 | `item` `type` | `link` (leads further), `audio` (directly playable), `artist`, `composer`, `album`, `playlist`, `track`, `text`, `section`, `folder` |
-| `item` `text`, `text2`, `image`, `duration`, `tracks` | title, subtitle (artist, or "track artist • album"), cover, length in s, number of tracks |
+| `item` `text`, `text2`, `image`, `duration`, `tracks` | title, subtitle (artist, "track artist • album", or in an album's track list "composer • track artist"), cover, length in s, number of tracks |
 | `item` `browseKey` | the item can be opened |
 | `item` `playURL` | default play action (usually clear the queue and play) |
 | `item` `autoplayURL` | play this track and fill the queue with the rest of its list |
@@ -1017,21 +1017,29 @@ Tracks of an album:
   | `…bySection:Album/…` | `type="sections"`: one `item` per section with `browseKey`, `text`, `text2` = number of albums; USB lists only filled sections |
   | `…bySection:Artist/…`, `…Song/…`, `…Composer/…` | like Album, with counts |
   | `…S:Album/…&section=A` | `type="albums"`: the albums of the section with `browseKey`, `contextMenuKey`, `playURL`, `text`, `text2`, `tracks`, `image` and favourite state |
-  | `LocalMusic:GG/Genres` | `type="genres"`: one `item` per genre with `browseKey`, `contextMenuKey` (`LocalMusic:CM/LocalMusic-Genre?genre=…`), `text` and its `contextMenu` (`addAll-now`, `addAll-shuffle`) |
+  | `…S:Artist/…&section=A` | `type="artists"`: the artists of the section with `browseKey` (`LocalMusic:MG/LocalMusic-Artist?artist=…`) and `contextMenuKey` (`LocalMusic:CM/LocalMusic-Artist?artist=…`) |
+  | `…S:Song/…&section=A` | `type="tracks"` in pages (`nextKey`): `playURL`, `contextMenuKey` (`LocalMusic:CM/LocalMusic-Song?…`); no `browseKey`, **no `autoplayURL`** |
+  | `…S:Composer/…&section=A` | `type="composers"`: the composers of the section with `browseKey` (`LocalMusic:MG/LocalMusic-Composer?composer=…`) |
+  | `LocalMusic:GG/Genres` | `type="genres"`: one `item` per genre with `browseKey` (`LocalMusic:MG/Genres?genre=…`), `contextMenuKey` (`LocalMusic:CM/LocalMusic-Genre?genre=…`), `text` and its `contextMenu` (`addAll-now`, `addAll-shuffle`) |
+  | `LocalMusic:MG/Genres?genre=…` | `type="menu"`: links "Songs", "Artists", "Albums", "Composers" to the sections of the genre (`…bySection:Song/%2Flibrary%2Fv1%2FSongs%3Fgenre=…`, …) |
   | `LocalMusic:MG/LocalMusic-Genre?genre=…` | empty – take the genre keys from the genre list |
-  | `LocalMusic:MG/LocalMusic-Artist?artist=…` | links "Albums" and "Songs" of the artist; "Albums" (`LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fartist=…&service=LocalMusic`) lists all albums with URLs and context menus, no paging, but **without favourite state** (no `isFavourite`, menu offers `favourite-add` also for favourites) |
+  | `LocalMusic:MG/LocalMusic-Artist?artist=…` | links "Albums" and "Songs" of the artist; "Albums" (`LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fartist=…&service=LocalMusic`) lists all albums with URLs and context menus, no paging, but **without favourite state** (no `isFavourite`, menu offers `favourite-add` also for favourites); "Songs" (`LocalMusic:Song/%2Flibrary%2Fv1%2FSongs%3Fartist=…&service=LocalMusic`) answers `type="tracks"` with `autoplayURL` |
+  | `LocalMusic:CM/LocalMusic-Artist?artist=…` | `type="contextMenu"`: `favourite-add` / `-delete`, `addAll-last`, `addAll-shuffle` |
   | `LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3F<filter>&service=LocalMusic` | a `/library/v1/Albums` request as browse list with URLs, context menus and favourite state: `recent=1` (50 per page, `nextKey`), `category=FAVOURITES` (one answer); `genre=…` answers **empty** |
   | `LocalMusic:S:Album/%2Flibrary%2Fv1%2FAlbums%3Fquality=cd&service=LocalMusic&limit=50&section=A` | the quality albums of the section with URLs, context menus and favourite state (same albums as `/library/v1/Albums?quality=cd&section=A`) |
-  | `LocalMusic:MG/LocalMusic-Favourites` | favourites by type (artists, albums, songs, playlists) |
-  | `LocalMusic:MG/LocalMusic-Album?album=…&artist=…` | `type="tracks"` with `playURL`: one `item type="track"` per track with `contextMenuKey`, `playURL`, `autoplayURL`, `text`, `duration`, `image` |
+  | `LocalMusic:MG/LocalMusic-Favourites` | `type="menu"`: links "Artists", "Albums", "Songs", "Playlists" (`LocalMusic:Artist/%2Flibrary%2Fv1%2FArtists%3Fcategory=FAVOURITES&service=LocalMusic`, likewise `Album/…Albums`, `Song/…Songs`, `Playlist/…Playlists`), answering `type="artists"`, `albums`, `tracks` (with `autoplayURL`), `playlists` |
+  | `LocalMusic:MG/LocalMusic-Album?album=…&artist=…` | `type="tracks"` with `playURL`: one `item type="track"` per track with `contextMenuKey`, `playURL`, `autoplayURL`, `text`, `duration`, `image`; `text2` = the song's composer and its track artist (only if not the album artist), joined by " • ", e.g. `Hans Zimmer • Bruce Hornsby`; no `text2` when both are missing |
   | `LocalMusic:CM/LocalMusic-Album?album=…&artist=…[&isFavourite=1]` | `type="contextMenu"`: `favourite-add` / `-delete`, `add-now`, `add-shuffle`, `addAll-next`, `addAll-last` |
-  | `LocalMusic:Search` + `q=love` | `type="menu"`: links to artists, albums, songs, composers; songs and composers come in pages (50 songs, 51 composers) |
-  | `LocalMusic:MG/LocalMusic-Composer?composer=…` | links "Albums" (`LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fcomposer=…`) and "Songs" |
+  | `LocalMusic:Search` + `q=love` | `type="menu"`: links to artists, albums, songs, composers; artists, songs and composers come in pages (50 artists, 50 songs, 51 composers); an artist's `browseKey` is its `MG/LocalMusic-Artist` menu |
+  | `LocalMusic:MG/LocalMusic-Composer?composer=…` | links "Albums" (`LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fcomposer=…`) and "Songs" (`LocalMusic:Song/%2Flibrary%2Fv1%2FSongs%3Fcomposer=…`, `type="tracks"` with `autoplayURL`) |
   | `LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fcomposer=…&service=LocalMusic` | `type="albums"`: albums with songs of the composer, with URLs and favourite state; `tracks` = number of the composer's songs on the album |
   | `LocalMusic:Song/%2Flibrary%2Fv1%2FSongs%3Fexpr=…&service=LocalMusic` (search link "Songs") | `type="tracks"`, 50 per page: `contextMenuKey` (`artist` = track artist), `playURL` (`/Add?playnow=1&file=…`), `autoplayURL`, `text`, `text2` ("track artist • album"), `duration`, `image`; **no `browseKey`**, no link to the album |
   | `LocalMusic:CM/LocalMusic-Song?…` | `favourite-add`, `add-now`, `add-next`, `add-last`; no "Go to album" |
   | `LocalMusic:Playlist/…imported=1` | `type="playlists"`: the library playlists (see [`/library/v1/Playlists`](#get-libraryv1playlists)) |
+  | `BluOS:` (link "Playlists" of the top menu) | `type="playlists"`: the BluOS playlists, one `item type="playlist"` each with `browseKey` (`BluOS:MG/BluOS-Playlist?playlist=…`), `contextMenuKey` (`BluOS:CM/BluOS-Playlist?playlist=…`: `add-now`, `add-shuffle`, `add-next`, `add-last`, `delete` = `/Delete?name=…&service=BluOS`), `playURL` (`/Load?service=BluOS&name=…`), `text`, `image` (cover of a track); no favourite state |
   | `BluOS:MG/BluOS-Playlist?playlist=…` | `type="tracks"` with `playURL` `/Load?service=BluOS&name=…`, 10 tracks per page: `playURL`, `autoplayURL` (`/Add?service=BluOS&listindex=<n>&…&playlist=…`), `text`, `text2`, `duration`, `image`, `contextMenuKey` (`BluOS:CM/BluOS-Song?filename=…`: `add-now`, `add-next`, `add-last`); no `browseKey`; with more than 10 tracks `nextKey` `BluOS:Song/%2FSongs%3Fplaylist=…&offset=10`; on later pages `listindex` starts at 0 and the `autoplayURL` carries `offset` |
+
+  How the answers lead to each other: [`bluos-api-browse.md`](bluos-api-browse.md) (diagram).
 
 - Library search: every result list wraps the `/library/v1` endpoint of its type with `expr=<q>` (e.g. `LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fexpr=love&service=LocalMusic`).
   - A term matches at the start of a word, not inside a word; case and accents are ignored (`buble` finds `Bublé`); several words are matched as one string, punctuation included.
@@ -2726,19 +2734,25 @@ GET /Services?schemaVersion=<n>
 | Element / attribute | Meaning |
 |---|---|
 | `services` `sid`, `url` | change id (= `sid` of `/Status`); link to the music services page |
-| `service` (`name`, `type`, `displayname`, `icon`) | a source |
+| `service` (`name`, `type`, `displayname`, `icon`) | a source; `type` e.g. `LocalMusic`, `BluOSPlaylists`, `RadioService`, `AudioInputs`, `Alarms` |
 | `service` `label`, `removable`, `subtype`, `backgroundImage` | volume label (library, USB); `1` / `usb` = removable drive; background image |
 | `menu`, `menuGroup` (`context`, `mainMenu`), `menuEntry` (`displayName`, `defaultView`) | menus of the source; `mainMenu="true"` = top menu, `defaultView="true"` = entry opened first |
 | `browseRequest` (`url`, `resultType`, `myPlaylistsFilter`) | list request of a menu entry |
+| `browseRequest` `type` | kind of list: `info` ([`/Info`](#get-info)), `addtoplaylist` ([`/AddToPlaylistOptions`](#get-addtoplaylistoptions)), `favourite`, `relatedStations`, `selectStream` (radio, [`/RadioBrowse`](#get-radiobrowse)) |
+| `browseRequest` `grouped` | `true` on the artists of the library; presumably: the list comes in sections |
 | `request` (`url`, `type`, `subtype`) + `requestParameter`, `requestItemParameter` | action request: fixed parameters and parameters taken from the item |
+| `request` `type`, `subtype` | `add` / `addAll` ([`/Add`](#get-add)) with `now`, `next`, `last`, `shuffle`; `favourite` with `add`, `delete`; `preset` ([`/SetPreset`](#get-setpreset)); `delete` ([`/Delete`](#get-delete)) |
+| `requestItemParameter` (`name`, `source`, `optional`) | request parameter `name` with the value of the item attribute `source` (default: `name`); `optional="true"` = left out when the item lacks it |
 | `request` `preset_name`, `preset_url`, `preset_image` | for `/SetPreset`: item attributes for name, URL and image |
 | `sort` > `value` | sort options |
 | `inlineEntry` | list shown inline on the source's start page, e.g. "New" (`/library/v1/Albums?recent=1`) |
 | `genreGroup` + `genreItemParameter` | genre menu: genre list and the parameter each genre passes on |
-| `contextRequest` | entry that opens another object, e.g. "Go to artist" |
+| `contextRequest` (`url`, `resultType`, `type`) | entry that opens another object: `gotoartist` ("Go to artist"), `gotoalbum` |
+| `search` (`prompt`, `parameterName`) | search of the source: hint text and the request parameter of the search term (`expr`); contains the menus of the result lists |
+| `filter` (`name`, `displayName`, `class`, `default`, `required`) > `value` (`name`, `displayName`, `type`) | filter of a list, e.g. `quality` with `mqa`, `hr`, `cd`; `class` `multiple` (library) or `alternative` (Radio Paradise: one of the streams, `default`, `required`) |
 | `artworkRequest` | how to load the cover of an item |
 | `enableOnAttribute`, `disableOnAttribute` | show the entry only if the item has (has not) this attribute |
-| `confirmAction` + `textItemSubstitution` | ask first; `%s` in `text` is replaced by an item attribute |
+| `confirmAction` + `textItemSubstitution` (`attribute`, `source`) | ask first; `%s` in the `text` of `confirmAction` is replaced by the item attribute `source` (e.g. `playlist`) |
 | `nofilter` | presumably: no filter field |
 | `minimumSchemaVersion`, `maximumSchemaVersion` | the element applies only within this schema range |
 
@@ -2874,7 +2888,20 @@ GET /Settings?id=<menu id>&schemaVersion=<n>&view=web&expand=1
 | `setting` `hideIfDisabled`, `dependsOn` (`name`, `value`) | shown / active only when another setting has this value |
 | `value` (`name`, `displayName`) | list choice |
 | `value` (`min`, `max`, `step`, `units`) | range |
+| `value` `minRange` | `dual-range`: smallest distance of the two values (volume limits: `30` dB) |
+| `value` `icon`, `iconActive` | icon of a choice, icon while it is chosen (listening modes) |
 | `webview` `url` | the setting opens a web page instead |
+| `setting` `explanation`, `helpUrl` | longer help text; link to a support article |
+| `setting` `readonly` | `true` = shown only, cannot be changed (e.g. the version of a group member) |
+| `setting` `pattern`, `patternError` | `class="text"`: allowed input as regular expression (room name: `.{1,255}`) and the message when it does not match |
+| `setting` `style` | layout: `balance` (balance slider), `center` (button in the middle), `inline` (choices in one row: Listening Mode) |
+| `setting` `refresh`, `required` | `true` on Listening Mode; purpose unknown |
+| `setting` `closeOnInvoke` | `true` on the button "Delete fixed group"; presumably: the page closes after it |
+| `setting` `filename` | `class="download"`: name of the downloaded file (`stored_playlists.json`) |
+| `setting` `count`, `enabled`, `day`, `hour`, `minute` | `class="alarms"`: number of alarms, `1` = an alarm is on; with an alarm on its weekday (`0`–`6`) and start time (see [`/Alarms`](#get-alarms)) |
+| `menuGroup` `inline` | `true` = the page is shown inside its parent page (`zone`) |
+| `menuGroup` `defaults` | `false` on `audio`; purpose unknown |
+| `confirmAction` (`text`, `title`) > `button` (`displayName`, `textColor`, `type`) | ask before the setting acts: question, title and buttons; `type` `positive` = confirm, `negative` = cancel; "Delete fixed group" has only `text` |
 
 **Notes**
 
@@ -3012,7 +3039,7 @@ GET /spotifyconnect?action=getInfo
 JSON of the Spotify Connect ZeroConf API:
 
 ```json
-{"status":101,"statusString":"OK","spotifyError":0,"version":"2.9.0","deviceID":"…","publicKey":"…","remoteName":"Living Room","brandDisplayName":"Bluesound","modelDisplayName":"POWERNODE","libraryVersion":"…","groupStatus":"NONE","deviceType":"AVR","productID":101,"scope":"streaming"}
+{"status":101,"statusString":"OK","spotifyError":0,"version":"2.9.0","deviceID":"…","publicKey":"…","remoteName":"Living Room","brandDisplayName":"Bluesound","modelDisplayName":"POWERNODE","libraryVersion":"…","resolverVersion":0,"groupStatus":"NONE","tokenType":"accesstoken","clientID":"…","productID":101,"scope":"streaming","availability":"","deviceType":"AVR","alias_count":0}
 ```
 
 | Key | Meaning |
@@ -3022,6 +3049,8 @@ JSON of the Spotify Connect ZeroConf API:
 | `deviceID`, `publicKey` | device id and key for the Spotify login |
 | `remoteName`, `brandDisplayName`, `modelDisplayName`, `deviceType` | name shown in Spotify, brand, model, type |
 | `groupStatus` | `NONE` = not grouped |
+| `productID`, `scope`, `tokenType`, `clientID` | further ZeroConf values: `101`, `streaming`, `accesstoken`, client id |
+| `resolverVersion`, `availability`, `alias_count` | further ZeroConf values: `0`, empty, `0` |
 
 **Notes**
 
@@ -3292,7 +3321,8 @@ Ready-made screens and menus of the BluOS Controller (BluOS 4), whose entries ca
 | `row` `noReorder="true"` | the row cannot be moved in "Customise Home" |
 | `teaser` `closable="true"` | the teaser card can be closed |
 | `customiseScreen` `text` | entry "Customise Home" (deep link `/customise-screen`) |
-| `largeThumbnail`, `smallThumbnail` (`image`, `title`, `icon`) | large and small tiles in the rows of `/ui/Home` and `/ui/Favourites` |
+| `largeThumbnail`, `smallThumbnail` (`image`, `title`, `subTitle`, `icon`, `objectType`) | large and small tiles in the rows of `/ui/Home` and `/ui/Favourites`; `objectType` `album`, `playlist`, `song` |
+| `xsi:noNamespaceSchemaLocation="screen.xsd"` | on the root of every answer (`screen`, `contextMenu`) |
 | `footer` (`text`, `type="reorder"`) | button below the list, e.g. "Reorder Presets" |
 | `service` `isLink="true"` | entry of `/ui/Sources` that opens the source |
 
@@ -3781,7 +3811,7 @@ No parameters.
 **Response format**
 
 ```xml
-<screen version="1" screenTitle="Presets" id="screen-presets" refreshOnPlayerChange="true">
+<screen version="1" screenTitle="Presets" id="screen-presets" refreshOnPlayerChange="true" ìsPresets="true">
   <refreshOnStatusChange key="prid" value="2"/>
   <menuAction type="add">
     <action type="deep-link" URI="/add-preset" refreshScreen="true"/>
@@ -3797,6 +3827,7 @@ No parameters.
 
 | Element | Meaning |
 |---|---|
+| `screen` `ìsPresets` | `true`; the name starts with `ì` (U+00EC), not `i` |
 | `list` > `item` (`counter`) | preset with its number, play request and context menu |
 | `footer` | "Reorder Presets" (deep link with [`/Presets/edit`](#post-presetsedit)) |
 

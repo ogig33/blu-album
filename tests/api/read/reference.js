@@ -1,4 +1,4 @@
-// 1 Read (safe): 62 requests in this order.
+// 1 Read (safe): 64 requests in this order.
 
 const { request, env, vars, http, save, dec, attr, expect } = require("../lib/player");
 
@@ -1569,5 +1569,230 @@ request("V62 Unverified reads (GetUnpairedSlaves, state, Removable)", {
       expect(r.removable.status).to.equal(200);
       expect(r.removable.body.trim()).to.equal("");
     });
+  },
+});
+
+request("V63 Browse paths of the library (favourites, songs, artists, composers, search, genre)", {
+  url: `http://${env.host}:11000/Browse`,
+  async pre(req) {
+    if (!vars.libKey) {
+      req.skip();
+      return;
+    }
+    req.url = "http://" + env.host + ":11000/Browse?key=" + encodeURIComponent(vars.libKey);
+  },
+  async post(req, res) {
+    // The paths of the browse tree (docs/bluos-api-browse.md) that the app does not use: from the library menu,
+    // the genre menu, the search menu and the favourites menu to the lists and the menus of an artist or composer.
+    // Records the root type, the paging and the keys / URLs of the first items. Read only.
+    const H = "http://" + env.host + ":11000";
+    const tagsOf = (b, name) => b.match(new RegExp("<" + name + "\\b[^>]*>", "g")) || [];
+    const browse = async (key, q) => {
+      const r = await http.get(
+        H + "/Browse?key=" + encodeURIComponent(key) + (q ? "&q=" + encodeURIComponent(q) : ""),
+        {
+          responseType: "text",
+          transformResponse: (x) => x,
+          validateStatus: () => true,
+          timeout: 30000,
+          headers: { "Accept-Language": "en" },
+        },
+      );
+      const body = String(r.data || ""),
+        root = tagsOf(body, "browse")[0] || "",
+        it = tagsOf(body, "item");
+      const has = (a) => it.filter((t) => attr(t, a)).length;
+      return {
+        status: r.status,
+        type: attr(root, "type"),
+        nextKey: attr(root, "nextKey") !== "",
+        items: it.length,
+        itemTypes: [...new Set(it.map((t) => attr(t, "type")))],
+        browseKeys: has("browseKey"),
+        contextMenuKeys: has("contextMenuKey"),
+        playURLs: has("playURL"),
+        autoplayURLs: has("autoplayURL"),
+        links: Object.fromEntries(
+          it.filter((t) => attr(t, "type") === "link").map((t) => [attr(t, "text"), attr(t, "browseKey")]),
+        ),
+        firstKey: attr(it.find((t) => attr(t, "browseKey")) || "", "browseKey"),
+        firstCm: attr(it.find((t) => attr(t, "contextMenuKey")) || "", "contextMenuKey"),
+        actions: it.map((t) => attr(t, "type")).filter((x) => /favourite|add/.test(x)),
+      };
+    };
+    const body = String(res.body || "");
+    const menu = Object.fromEntries(
+      tagsOf(body, "item")
+        .filter((t) => attr(t, "type") === "link")
+        .map((t) => [attr(t, "text"), attr(t, "browseKey")]),
+    );
+    const r = { menu: Object.keys(menu) };
+    // Favourites menu and its four lists
+    if (menu.Favourites) {
+      r.fav = await browse(menu.Favourites);
+      r.favLists = {};
+      for (const [name, key] of Object.entries(r.fav.links)) r.favLists[name] = await browse(key);
+    }
+    // Sections of songs, artists and composers, the first section, the menu of its first artist / composer
+    for (const name of ["Songs", "Artists", "Composers"]) {
+      if (!menu[name]) continue;
+      const secs = await browse(menu[name]);
+      const list = secs.firstKey ? await browse(secs.firstKey) : null;
+      const one = list && list.firstKey && name !== "Songs" ? await browse(list.firstKey) : null;
+      r[name] = { secs, list, one };
+      if (one) {
+        r[name].albums = one.links.Albums ? await browse(one.links.Albums) : null;
+        r[name].songs = one.links.Songs ? await browse(one.links.Songs) : null;
+      }
+      if (name === "Artists" && list && list.firstCm) r.artistCm = await browse(list.firstCm);
+    }
+    // Search menu (q=a, as A18) and its artist list
+    const top = tagsOf(body, "browse")[0] || "";
+    const searchKey = attr(top, "searchKey");
+    if (searchKey) {
+      r.search = await browse(searchKey, "a");
+      r.searchArtists = r.search.links.Artists ? await browse(r.search.links.Artists) : null;
+      r.searchArtist = r.searchArtists && r.searchArtists.firstKey ? await browse(r.searchArtists.firstKey) : null;
+      r.searchComposers = r.search.links.Composers ? await browse(r.search.links.Composers) : null;
+    }
+    // Genre menu: the browseKey of the first genre of the genre list
+    if (vars.genreKey) r.genre = await browse(vars.genreKey);
+    vars.v63 = JSON.stringify(r);
+    save("verify-browse-paths.json", JSON.stringify(r, null, 2));
+    console.log(JSON.stringify(r, null, 2));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.v63);
+    test("library menu: Artists, Albums, Songs, Genres, Playlists, Composers, Favourites", () =>
+      ["Artists", "Albums", "Songs", "Genres", "Playlists", "Composers", "Favourites"].forEach((n) =>
+        expect(r.menu.includes(n), n).to.equal(true),
+      ));
+    test("Favourites: menu of links Artists, Albums, Songs, Playlists", () => {
+      expect(r.fav.type).to.equal("menu");
+      expect(Object.keys(r.fav.links).sort()).to.deep.equal(["Albums", "Artists", "Playlists", "Songs"]);
+    });
+    test("Favourites lists: artists, albums, tracks, playlists", () => {
+      expect(r.favLists.Artists.type).to.equal("artists");
+      expect(r.favLists.Albums.type).to.equal("albums");
+      expect(r.favLists.Songs.type).to.equal("tracks");
+      expect(r.favLists.Playlists.type).to.equal("playlists");
+    });
+    test("Songs: sections, a section lists tracks without browseKey and autoplayURL", () => {
+      expect(r.Songs.secs.type).to.equal("sections");
+      expect(r.Songs.list.type).to.equal("tracks");
+      expect(r.Songs.list.items).to.be.above(0);
+      expect(r.Songs.list.browseKeys).to.equal(0);
+      expect(r.Songs.list.autoplayURLs).to.equal(0);
+      expect(r.Songs.list.playURLs).to.equal(r.Songs.list.items);
+      expect(r.Songs.list.firstCm).to.match(/:CM\/LocalMusic-Song\?/);
+    });
+    test("Artists: sections, a section lists artists, an artist's menu links Albums (albums) and Songs (tracks)", () => {
+      expect(r.Artists.secs.type).to.equal("sections");
+      expect(r.Artists.list.type).to.equal("artists");
+      expect(r.Artists.list.firstKey).to.match(/:MG\/LocalMusic-Artist\?artist=/);
+      expect(r.Artists.one.type).to.equal("menu");
+      expect(r.Artists.albums.type).to.equal("albums");
+      expect(r.Artists.songs.type).to.equal("tracks");
+      expect(r.Artists.songs.autoplayURLs).to.equal(r.Artists.songs.items);
+    });
+    test("artist context menu: favourite and add actions", () => {
+      expect(r.artistCm.type).to.equal("contextMenu");
+      expect(r.artistCm.actions.some((a) => /^favourite-/.test(a))).to.equal(true);
+      expect(r.artistCm.actions.some((a) => /^addAll-/.test(a))).to.equal(true);
+    });
+    test("Composers: sections, a section lists composers, a composer's menu links Albums and Songs", () => {
+      expect(r.Composers.secs.type).to.equal("sections");
+      expect(r.Composers.list.type).to.equal("composers");
+      expect(r.Composers.list.firstKey).to.match(/:MG\/LocalMusic-Composer\?composer=/);
+      expect(r.Composers.albums.type).to.equal("albums");
+      expect(r.Composers.songs.type).to.equal("tracks");
+    });
+    test("search: links Artists, Albums, Songs, Composers; artists lead to the artist's menu", () => {
+      expect(Object.keys(r.search.links).sort()).to.deep.equal(["Albums", "Artists", "Composers", "Songs"]);
+      expect(r.searchArtists.type).to.equal("artists");
+      expect(r.searchArtist.type).to.equal("menu");
+      expect(Object.keys(r.searchArtist.links)).to.include("Albums");
+      expect(r.searchComposers.type).to.equal("composers");
+    });
+    test("genre: its browseKey answers a menu of the sections Songs, Artists, Albums, Composers", () => {
+      expect(r.genre.type).to.equal("menu");
+      expect(Object.keys(r.genre.links).sort()).to.deep.equal(["Albums", "Artists", "Composers", "Songs"]);
+      Object.values(r.genre.links).forEach((k) => expect(k).to.match(/:bySection:/));
+    });
+  },
+});
+
+request("V64 Album track list: text2 (composer, track artist)", {
+  url: `http://${env.host}:11000/Browse`,
+  async pre(req) {
+    if (!vars.libAlbumsKey) {
+      req.skip();
+      return;
+    }
+    req.url = "http://" + env.host + ":11000/Browse?key=" + encodeURIComponent(vars.libAlbumsKey);
+  },
+  async post(req, res) {
+    // text2 of the tracks in /Browse of an album, compared per track with <composer> and <art> of /library/v1/Songs
+    // (same order, API test E32): the first albums of every section, at most 60 albums. Read only.
+    const H = "http://" + env.host + ":11000";
+    const tagsOf = (b, name) => b.match(new RegExp("<" + name + "\\b[^>]*>", "g")) || [];
+    const el = (x, n) => dec((x.match(new RegExp("<" + n + ">([^<]*)</" + n + ">")) || [])[1] || "");
+    const get = async (p) =>
+      String(
+        (
+          await http.get(H + p, {
+            responseType: "text",
+            transformResponse: (x) => x,
+            timeout: 30000,
+            headers: { "Accept-Language": "en" },
+          })
+        ).data || "",
+      );
+    const browse = (key) => get("/Browse?withContextMenuItems=0&key=" + encodeURIComponent(key));
+    const r = { albums: 0, tracks: 0, withText2: 0, withComposer: 0, otherArtist: 0, wrong: [] };
+    const secs = tagsOf(String(res.body || ""), "item").filter((t) => attr(t, "browseKey"));
+    for (const s of secs) {
+      if (r.albums >= 60) break;
+      const albums = tagsOf(await browse(attr(s, "browseKey")), "item").slice(0, 3);
+      for (const a of albums) {
+        const key = attr(a, "browseKey"),
+          q = new URLSearchParams(key.split("?")[1] || "");
+        const albumArtist = q.get("artist") || "";
+        const tracks = tagsOf(await browse(key), "item").filter((t) => attr(t, "type") === "track");
+        const songs = (
+          await get(
+            "/library/v1/Songs?service=" +
+              vars.libSvc +
+              "&album=" +
+              encodeURIComponent(q.get("album") || "") +
+              "&artist=" +
+              encodeURIComponent(albumArtist),
+          )
+        )
+          .split("<song ")
+          .slice(1);
+        if (!tracks.length || songs.length !== tracks.length) continue;
+        r.albums++;
+        tracks.forEach((t, i) => {
+          const composer = el(songs[i], "composer"),
+            artist = el(songs[i], "art");
+          const want = [...new Set([composer, artist !== albumArtist ? artist : ""].filter(Boolean))].join(" • ");
+          const got = attr(t, "text2");
+          r.tracks++;
+          if (got) r.withText2++;
+          if (composer) r.withComposer++;
+          if (artist !== albumArtist) r.otherArtist++;
+          if (got !== want && r.wrong.length < 10) r.wrong.push({ albumArtist, composer, artist, got, want });
+        });
+      }
+    }
+    vars.v64 = JSON.stringify(r);
+    console.log(JSON.stringify(r, null, 2));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.v64);
+    test("tracks of albums found", () => expect(r.tracks).to.be.above(0));
+    test("text2 = composer • track artist (only if not the album artist), none if both are empty", () =>
+      expect(r.wrong).to.deep.equal([]));
   },
 });

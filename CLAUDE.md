@@ -30,6 +30,7 @@ Do not build these; when asked, point to the alternative.
 ## Where to look
 
 - `docs/bluos-api.md` – BluOS API reference (chapter 10: service functions `/Albums`, `/Playlists`, `/Songs` … and `/Artwork`, dispatched by `service`; chapter 11: library functions `/library/v1`): every endpoint with parameters, answers, verified state and pitfalls (answer language, `hd` / `hr`, MP3 quality, favourite state, genres, `/Delete` forms, CORS of `/Artwork`, …). **Look up an endpoint here before using or changing a player request.**
+- `docs/bluos-api-browse.md` – diagram: how the `/Browse` answers of the local library lead to each other.
 - `private/` – the owner's private content, git-ignored and never published (missing in worktrees, cloud sessions and clones): `tools/` (API tools), `docs/` (private notes), `library-tools/` (library tagging scripts). Keep every API tool, private note and the owner's library scripts there; public files only say that they exist. The API tests are public (`tests/api`); their fixtures and `config.json` (player address) are git-ignored.
 - `private/docs/blu-album-api-usage.md` – every click of the app with its requests, measurements and endpoint choices.
 - `docs/blu-album-library-guidance.md` – how users should tag their library and set "Optimize Artwork" for the best experience with BluAlbum.
@@ -61,6 +62,7 @@ Do not build these; when asked, point to the alternative.
 - **English is the main language.** UI and project documents (README, CHANGELOG, `docs/`, test READMEs, API test and code comments) are in English.
 - **No hard wraps in Markdown.** Each paragraph and list item is one line; line breaks only between blocks.
 - **Keep wording short:** precise, no lengthy explanations, examples only where needed.
+- **Diagrams:** Mermaid in a fenced block (GitHub renders it), only where paths or order are hard to see in a table or text (e.g. the browse tree `docs/bluos-api-browse.md`); a large diagram gets its own file next to its document; the diagram adds to the table, never replaces it; only verified facts; change it together with its table.
 - **Keep documentation up-to-date** - any change with impact on docs must be reflected there 
   - BluOS API reference `docs/bluos-api.md`.
   - BluAlbum API usage `private/docs/blu-album-api-usage.md`.
