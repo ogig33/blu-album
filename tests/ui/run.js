@@ -2459,8 +2459,8 @@ test(
       "total time in the album details",
     );
     ok(
-      await t.page.$eval("#dy", (y) => y.parentElement === document.querySelector("#da").parentElement),
-      "year on the artist line",
+      await t.page.$eval("#dy", (y) => y.tagName === "P" && y.previousElementSibling === document.querySelector("#da")),
+      "year on its own line below the artist",
     );
     const gap = await t.page.$eval("#tracks li.tr", (b) => {
       const [n, s] = b.querySelectorAll("span");
@@ -5870,6 +5870,54 @@ test(
   },
   R,
 );
+
+test("REG-04 long session: no listeners, cover blobs or album popups pile up", async (t) => {
+  // counts the object URLs still alive and the revokes (the app's blob covers, showImg())
+  await t.page.evaluate(() => {
+    const create = URL.createObjectURL,
+      revoke = URL.revokeObjectURL;
+    window.leak = { live: new Set(), revokes: 0, covLoads: 0 };
+    URL.createObjectURL = (b) => {
+      const u = create(b);
+      window.leak.live.add(u);
+      return u;
+    };
+    URL.revokeObjectURL = (u) => {
+      window.leak.revokes++;
+      window.leak.live.delete(u);
+      revoke(u);
+    };
+    document.querySelector("#cov").addEventListener("load", () => window.leak.covLoads++);
+  });
+  // album popups: more albums than the popup cache keeps, each with its own key (the mock answers every album alike)
+  const n = (await t.page.evaluate(() => POP_CACHE)) + 10;
+  for (let i = 0; i < n; i++) {
+    await t.page.evaluate(
+      (i) => openAlbum({ ...shown[i % shown.length], key: shown[i % shown.length].key + "&n=" + i }),
+      i,
+    );
+    await t.page.waitForFunction(
+      () => document.querySelector("#tracks li.tr") && document.querySelector("#dcov").classList.contains("zoom"),
+    );
+  }
+  eq(await t.page.evaluate(() => popCache.size), await t.page.evaluate(() => POP_CACHE), "popup cache keeps its limit");
+  // now playing: a new cover in the footer and the full screen, 6 times
+  for (let i = 0; i < 6; i++) {
+    const loads = await t.page.evaluate(() => window.leak.covLoads);
+    t.player.state.statusPatch = { image: "/Artwork?service=LocalMusic&amp;album=Leak" + i };
+    await t.page.waitForFunction((l) => window.leak.covLoads > l, loads, { timeout: 8000 });
+  }
+  await t.settle(500);
+  // a listener left from an earlier cover would revoke its URL again on the next error event of the element
+  const left = await t.page.evaluate(() => {
+    window.leak.revokes = 0;
+    ["#dimg", "#cov", "#fimg"].forEach((s) => document.querySelector(s).dispatchEvent(new Event("error")));
+    return window.leak.revokes;
+  });
+  eq(left, 0, "listeners of former covers");
+  eq(await t.page.evaluate(() => window.leak.live.size), 0, "cover blobs not released");
+  eq(t.errors, [], "page errors");
+});
 
 // Screenshots of the main views (only with --shots); file names: <browser>-<viewport>-<view>.png
 async function views(t) {

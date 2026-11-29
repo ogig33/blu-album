@@ -1513,11 +1513,6 @@ button.card.ar:hover span,
   color: var(--ink);
   font-weight: 600;
 }
-/* Year on the artist line: "Artist · 1977" */
-#dy:not(:empty)::before {
-  content: "\00B7";
-  margin: 0 .4em;
-}
 #dlen {
   font-variant-numeric: tabular-nums;
 }
@@ -1634,7 +1629,7 @@ dialog * {
   overflow-y: auto;
 }
 #dlg .dleft > .cov {
-  width: min(100%, calc(var(--dh) - 48px - 140px));
+  width: min(100%, calc(var(--dh) - 48px - 162px));
   margin: 0 auto 18px;
 }
 #dlg .info .meta {
@@ -1913,7 +1908,7 @@ dialog * {
   <div class="dl">
     <div class="dleft">
       <button type="button" class="cov" id="dcov" title="Show cover in full screen" aria-label="Show cover in full screen" disabled><img id="dimg" alt=""></button>
-      <div class="info"><h2 id="dt"></h2><div class="meta"><p><span id="da"></span><span id="dy"></span></p><p id="dlen"></p></div></div>
+      <div class="info"><h2 id="dt"></h2><div class="meta"><p id="da"></p><p id="dy"></p><p id="dlen"></p></div></div>
     </div>
     <div class="dright">
       <ol id="tracks"></ol>
@@ -2115,6 +2110,9 @@ const COVER_STEP = 50, COVER_MAX = 600, COVER_PARALLEL = 2;
 // Album grid: only the rows within WIN_PX above and below the screen are rendered (more than the 800 px in which
 // covers are loaded).
 const WIN_PX = 1200;
+// Album popup: the answers of the last POP_CACHE albums opened are kept (opened again: no request). Each is two parsed
+// XML documents (about 430 nodes for 9 tracks), so a long session does not keep every album it opened.
+const POP_CACHE = 30;
 // File formats of /library/v1/Songs (atype) and which of them are lossy (no bit depth shown).
 const FORMATS = { flc: "FLAC", mp3: "MP3", alac: "ALAC", aac: "AAC", m4a: "AAC", wav: "WAV", aif: "AIFF", aiff: "AIFF", ogg: "OGG", opus: "Opus", wma: "WMA", dsf: "DSD", dff: "DSD", ape: "APE", wv: "WavPack" };
 const LOSSY = ["MP3", "AAC", "OGG", "Opus", "WMA"];
@@ -2298,10 +2296,15 @@ async function showImg(img, url, signal) {
       e.dispatchEvent(new Event("error"));
       return;
     }
-    const o = URL.createObjectURL(blob);
-    const done = () => URL.revokeObjectURL(o);
-    e.addEventListener("load", done, { once: true });
-    e.addEventListener("error", done, { once: true });
+    // released on the image's load or error; the first of them removes both listeners (with `once` the other one would
+    // stay on the element, one more for every cover it shows)
+    const o = URL.createObjectURL(blob), off = new AbortController();
+    const done = () => {
+      URL.revokeObjectURL(o);
+      off.abort();
+    };
+    e.addEventListener("load", done, { signal: off.signal });
+    e.addEventListener("error", done, { signal: off.signal });
     e.src = o;
   });
   return !!blob;
@@ -2351,8 +2354,8 @@ let pollId = 0, pollCtl = null, pollAt = 0, tickAt = Date.now();
 // qDragEnd: time (ms) a drag in the queue ended (the click that follows a drag is ignored).
 let qOpen = false, qPid = "", qSong = "", qSeq = 0, qDragEnd = 0;
 // Album popup: only the newest opened album may fill the popup, none after it was closed. popCache: album key -> [track list
-// (/Browse), songs (/library/v1/Songs)] of albums opened in this session.
-let dlgSeq = 0, popCache = {};
+// (/Browse), songs (/library/v1/Songs)] of the last POP_CACHE albums opened (Map in the order of use).
+let dlgSeq = 0, popCache = new Map();
 // Search: only the newest search may update the grid; timer for search-as-you-type.
 // searching: search results are shown; viewHeld: what the view would have shown meanwhile (see viewOut()).
 let searchSeq = 0, searchTimer = 0, searching = false, viewHeld = null;
@@ -2390,7 +2393,7 @@ function resetPlayerState() {
 // Forgets everything loaded from the current source selection (called on connect and source change).
 function resetLibrary() {
   cache = {};
-  popCache = {};
+  popCache.clear();
   srcs = [];
   playlists = playlists.filter((p) => !p.lib);
   activeBtn = null;
@@ -2674,7 +2677,7 @@ const genreChip = (name) => chip({ textContent: name, "aria-pressed": activeKey 
 // statistics) and reads the genre chips, the decade chips and the playlists again; the view stays until the next click.
 async function libChanged() {
   cache = {};
-  popCache = {};
+  popCache.clear();
   srcs.forEach((x) => x.secs = null);
   aboutCtx = "";
   loadPlaylists();
@@ -3493,7 +3496,7 @@ async function openAlbum(a) {
   const da = $("#da");
   da.textContent = a.pl ? "Playlist" : "";
   if (!a.pl) da.append(...artistLinks(a.a, "lnk"));
-  // Number of discs (only when several) and total playing time, below the artist line
+  // Year (albumDetails()) on its own line below the artist; then number of discs (only when several) and total playing time
   $("#dlen").textContent = "";
   albumDetails([]);
   // Source (USB / library) with the icon of the player, set apart from the album metadata
@@ -3516,12 +3519,17 @@ async function openAlbum(a) {
   }
   // Tracks with play links from /Browse; details per song (year, quality, format, artist) from
   // /library/v1/Songs of the same album (service and album/artist query taken from the album key).
-  // Both answers are kept per album for the session (popCache), so opening it again sends no request; not an empty
-  // track list (e.g. answered during a rescan of the library): it is asked again next time.
+  // Both answers are kept for the last POP_CACHE albums (popCache), so opening one of them again sends no request; not an
+  // empty track list (e.g. answered during a rescan of the library): it is asked again next time.
   const seq = ++dlgSeq, svc = a.key.split(":")[0], q = a.key.split("?")[1] || "", mine = ctx();
   if (a.pl) return playlistTracks(a, seq);
   try {
-    const [bd, sd] = popCache[a.key] || await Promise.all([
+    const kept = popCache.get(a.key);
+    if (kept) { // the most recently used: to the end of the Map
+      popCache.delete(a.key);
+      popCache.set(a.key, kept);
+    }
+    const [bd, sd] = kept || await Promise.all([
       browse(a.key, "", false),
       api("/library/v1/Songs?service=" + svc + "&" + q).catch((e) => {
         if (seq === dlgSeq) apiFail("Loading the album details did not succeed", e);
@@ -3529,7 +3537,10 @@ async function openAlbum(a) {
       })
     ]);
     const tr = items(bd).filter((i) => attr(i, "type") === "track");
-    if (sd && tr.length && mine === ctx()) popCache[a.key] = [bd, sd];
+    if (sd && tr.length && mine === ctx() && !kept) {
+      popCache.set(a.key, [bd, sd]);
+      if (popCache.size > POP_CACHE) popCache.delete(popCache.keys().next().value);
+    }
     if (seq !== dlgSeq) return;
     const songs = sd ? [...sd.querySelectorAll("song")] : [];
     ol.innerHTML = tr.length ? "" : "<li style='padding:10px;color:var(--dim)'>No tracks</li>";

@@ -32,8 +32,8 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | ERR | 4.15 Error handling | Failed requests in the popup, expected failures not shown, request headers | 8 | 2 | 2 |
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo | 4 | 4 | 1 |
-| REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors | 3 | 3 | 3 |
-| | | **Total** | **198** | **131** | **49** |
+| REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
+| | | **Total** | **199** | **131** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -184,9 +184,9 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
 | POP-01 | Open from the cover or the title | Click the cover of TD-ALB-LIB; close; click its title | Popup with cover, title, artist link, source in the footer line (icon of the player from the `image` of TD-SRC, inverted in the light design, + source name of TD-SRC); "Loading tracks …" until the tracks arrive | – | – |
-| POP-02 | Track list | Popup of TD-ALB-LIB | One row per track of TD-TRK: number without dot in its own column, some space, title, duration m:ss; no summary line above the tracks, no disc header; total time of TD-TRK in the album details (`#dlen`); request `/Browse` with `withContextMenuItems=0` | read | local |
+| POP-02 | Track list | Popup of TD-ALB-LIB | One row per track of TD-TRK: number without dot in its own column, some space, title, duration m:ss; no summary line above the tracks, no disc header; total time of TD-TRK in the album details (`#dlen`); year on its own line below the artist; request `/Browse` with `withContextMenuItems=0` | read | local |
 | POP-03 | No action buttons, no genre line | Popup open | No play / queue / heart button; no genre line | read | – |
-| POP-04 | Year | Popup of TD-ALB-LIB | Year = `date` of TD-SONGS on the artist line ("Artist · year"); different years shown as range "first–last" | read (part) | local |
+| POP-04 | Year | Popup of TD-ALB-LIB | Year = `date` of TD-SONGS on its own line below the artist; different years shown as range "first–last" | read (part) | local |
 | POP-05 | Quality tag and technical data (lossless) | Popup of TD-ALB-LIB | Tag from `quality` (cd → CD, hd/hr → HD, mqa → MQA, dolby → Dolby) before the data line "<format> · <bits> bit / <kHz> kHz · <Mono/Stereo/n ch> · Ø <avg bitrate> kbit/s", all computed from TD-SONGS | read | – |
 | POP-06 | Lossy album (MP3) | Popup of TD-ALB-USB | Tag "MP3"; data line without bit depth | read | – |
 | POP-07 | Mixed album | Songs with two formats / sample rates | Formats joined with " / ", ranges for bits and kHz, one tag per quality | – | – |
@@ -369,3 +369,4 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | REG-01 | No playback on page load | Connect, wait | No `/Add`, `/Play` or `/Load` command | read | local |
 | REG-02 | Request budget of the first view | Connect, wait | No genre album lists, no statistics, no version requests, no one-off `/Status` / `/Volume`; long polling and `/Settings` run | read | local |
 | REG-03 | Full session without JavaScript errors | Click All, New, CD and a genre of TD-GEN | No page error | read | local |
+| REG-04 | Long session | Open `POP_CACHE` + 10 album popups (each its own key); change the now-playing cover 6 times; then an `error` event on the popup, footer and full-screen cover | The popup cache keeps `POP_CACHE` albums; no listener of a former cover is left (no revoke on the `error` event); every cover blob is released; no page error | – | – |
