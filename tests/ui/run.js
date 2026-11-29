@@ -3697,13 +3697,21 @@ test(
     await t.page.keyboard.press("Home");
     await t.settle();
     eq(t.cmds(/^\/Play\?seek=/)[3], "/Play?seek=0", "Home: to the start of the track");
-    await t.page.keyboard.press("ArrowUp");
-    await t.settle();
-    const up = +t.cmds(/^\/Play\?seek=/)[4].split("=")[1];
-    ok(up >= 4 && up <= 7, `ArrowUp +5 s (${up})`);
-    await t.page.keyboard.press("ArrowDown");
-    await t.settle();
-    ok(+t.cmds(/^\/Play\?seek=/)[5].split("=")[1] < up, "ArrowDown -5 s");
+    // ArrowUp / ArrowDown like ArrowRight / ArrowLeft, from the position at the key press: a status update during
+    // the wait sets the player's position again (the mock does not follow the seek)
+    for (const [key, d] of [
+      ["ArrowUp", 5],
+      ["ArrowDown", -5],
+    ]) {
+      const p = await t.page.evaluate(() => curPos());
+      await t.page.keyboard.press(key);
+      await t.settle();
+      const s = +t
+        .cmds(/^\/Play\?seek=/)
+        .pop()
+        .split("=")[1];
+      ok(s - p >= d - 1 && s - p <= d + 2, `${key} ${d} s (${s}, position ${Math.round(p)})`);
+    }
   },
   { ...W, needs: ["library"] },
 );
