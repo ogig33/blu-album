@@ -1,6 +1,6 @@
 # BluOS API – browse tree of the local library
 
-How the answers of [`GET /Browse`](bluos-api.md#get-browse) lead to each other in the local library (`LocalMusic`; a USB drive answers the same, without favourites). Keys, attributes and answers in detail: [`bluos-api.md`](bluos-api.md#8-browse-and-search), chapter 8.
+How the answers of [`GET /Browse`](bluos-api.md#get-browse) lead to each other in the local library (`LocalMusic`; a USB drive answers the same, without favourites). Keys, attributes and answers in detail: [`bluos-api.md`](bluos-api.md#8-browse-and-search), chapter 8. The same library through `/library/v1`: [`bluos-api-library.md`](bluos-api-library.md).
 
 - **Box:** one answer, named by what it lists, with the `type` of its `<browse>` root; a context menu box lists the `type` of its actions.
 - **Arrow:** the next request; `key=` takes the attribute of an item (or of the root) of the previous answer, unchanged. Arrows to "URL to invoke" are no `/Browse` request: the URL is invoked as it is.

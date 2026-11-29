@@ -1424,6 +1424,7 @@ Lists and cover art of the local library and the USB drive, answered by the libr
 - The root of every answer carries `id`, `service` and every parameter passed as attributes, also unknown ones (e.g. `extended="1"`).
 - `id` of the library is the version of the library index, the same in every answer: it changes when a rescan ends (also without changed files; the old value stays during the scan) and with every favourite added or removed. Compare it for equality only: the upper 16 bits count the favourite changes and start again at 0 after a rescan. USB: always `1`. The same value is `mid` of [`/Status`](#get-status).
 - Paging with `<nextlink>` (full URL of the next page).
+- How the answers lead to each other: [`bluos-api-library.md`](bluos-api-library.md) (diagram).
 
 ### `GET /library/v1/AddFavourite`
 

@@ -30,7 +30,7 @@ Do not build these; when asked, point to the alternative.
 ## Where to look
 
 - `docs/bluos-api.md` – BluOS API reference (chapter 10: service functions `/Albums`, `/Playlists`, `/Songs` … and `/Artwork`, dispatched by `service`; chapter 11: library functions `/library/v1`): every endpoint with parameters, answers, verified state and pitfalls (answer language, `hd` / `hr`, MP3 quality, favourite state, genres, `/Delete` forms, CORS of `/Artwork`, …). **Look up an endpoint here before using or changing a player request.**
-- `docs/bluos-api-browse.md` – diagram: how the `/Browse` answers of the local library lead to each other.
+- `docs/bluos-api-browse.md`, `docs/bluos-api-library.md` – diagrams: how the answers of `/Browse` and of `/library/v1` lead to each other in the local library.
 - `private/` – the owner's private content, git-ignored and never published (missing in worktrees, cloud sessions and clones): `tools/` (API tools), `docs/` (private notes), `library-tools/` (library tagging scripts). Keep every API tool, private note and the owner's library scripts there; public files only say that they exist. The API tests are public (`tests/api`); their fixtures and `config.json` (player address) are git-ignored.
 - `private/docs/blu-album-api-usage.md` – every click of the app with its requests, measurements and endpoint choices.
 - `docs/blu-album-library-guidance.md` – how users should tag their library and set "Optimize Artwork" for the best experience with BluAlbum.
