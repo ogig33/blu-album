@@ -1,6 +1,6 @@
 // ESLint configuration for BluAlbum: the script in blualbum.html, the UI tests and the API tests.
 // Used by the GitHub workflow .github/workflows/lint.yml, which installs ESLint into this folder and
-// runs it from the repository root with --config; locally the same way (README "Development").
+// runs it from the repository root with --config; locally the same way (tests/README.md "Static checks").
 import js from "@eslint/js";
 import html from "eslint-plugin-html";
 import globals from "globals";

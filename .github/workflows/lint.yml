@@ -1,5 +1,5 @@
 # ESLint for the script in blualbum.html, the UI tests and the API tests (configuration: .github/lint/eslint.config.mjs).
-# ESLint is installed on the runner; locally it is optional (README "Development").
+# ESLint is installed on the runner; locally it is optional (tests/README.md "Static checks").
 name: Lint
 
 on:

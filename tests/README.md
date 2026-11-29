@@ -1,6 +1,6 @@
 # BluAlbum – test concept
 
-How BluAlbum is tested: the test levels and how they connect, the test environments, when which tests run, and the rules for every test. How to run each level: [`api/README.md`](api/README.md), [`ui/README.md`](ui/README.md).
+How BluAlbum is tested: the test levels and how they connect, the test environments, when which tests run, the static checks (lint, format, CodeQL) and the rules for every test. How to run each level: [`api/README.md`](api/README.md), [`ui/README.md`](ui/README.md).
 
 ## Test levels
 
@@ -42,12 +42,40 @@ In the UI environments the app runs as a `file://` page in a fresh browser profi
 |---|---|---|
 | While changing the app | The local UI tests; the UI tests of the changed block (`--only <block>-`) | ENV-1 |
 | Unknown player behaviour, before using it | A new or extended API test, run on its own | ENV-6 |
-| Before a push | Every UI test; lint, format and CodeQL (commands in the root README "Development") | ENV-1 (`npm run test:all`) |
+| Before a push | Every UI test; lint, format and CodeQL ([Static checks](#static-checks)) | ENV-1 (`npm run test:all`) |
 | Push, pull request, Mondays, on demand | Every UI test in every browser, system and window size, and on emulated phones and tablets; lint, format and CodeQL (CodeQL also weekly) | ENV-2, ENV-7 |
 | After a layout change | The UI tests on an emulated phone (`--device`); main views on touch screens | ENV-7, ENV-5 |
 | Before and after a change of loading, rendering, sorting or search | `node perf.js` in `tests/ui`, compared with the previous result | ENV-1 |
 | After a firmware update | `read.test.js` and `write.test.js`, new fixtures, every UI test; optionally the UI tests against the player | ENV-6, ENV-1, ENV-3 |
 | Before a release | The Safari app | ENV-4 |
+
+## Static checks
+
+Checks of the code on GitHub, besides the UI tests (`.github/workflows`, configs in `.github/lint`):
+
+- `lint.yml` – ESLint (recommended rules) for the script in `blualbum.html`, `tests/ui` and `tests/api`.
+- `format.yml` – Prettier (`printWidth` 120) for the test scripts `tests/**/*.js`; `blualbum.html` keeps its compact style. Push / PR only check; run by hand with input `fix` to format, commit and start UI tests and lint for that commit.
+- CodeQL (default setup in the repository settings, no workflow file) – security and quality queries for JavaScript / TypeScript (`blualbum.html`, `site/`, `tests/`) and the GitHub Actions workflows; on push, pull request and weekly.
+
+Lint and format locally (optional; installs into `.github/lint/node_modules`, git-ignored, the versions of the workflows), from the repository root:
+
+```
+npm install --prefix .github/lint --no-save --no-package-lock prettier@3.10.1 eslint@10.15.0 @eslint/js@10.0.1 eslint-plugin-html@8.2.1 globals@17.14.0
+.github/lint/node_modules/.bin/eslint --config .github/lint/eslint.config.mjs blualbum.html tests/ui tests/api
+.github/lint/node_modules/.bin/prettier --config .github/lint/prettier.json --check "tests/**/*.js"
+```
+
+CodeQL locally (optional; needs the [CodeQL CLI](https://github.com/github/codeql-cli-binaries) and its query packs: `codeql pack download codeql/javascript-queries codeql/actions-queries`). Same languages and queries as on GitHub; `.github/lint/codeql-config.yml` leaves out the folders that exist only locally; databases and results go to `.github/lint/codeql/` (git-ignored), about a minute:
+
+```
+mkdir -p .github/lint/codeql
+codeql database create .github/lint/codeql/db --db-cluster --language=javascript,actions --source-root . --codescanning-config .github/lint/codeql-config.yml --overwrite
+codeql database analyze .github/lint/codeql/db/javascript codeql/javascript-queries:codeql-suites/javascript-code-scanning.qls --format=csv --output=.github/lint/codeql/javascript.csv
+codeql database analyze .github/lint/codeql/db/actions codeql/actions-queries:codeql-suites/actions-code-scanning.qls --format=csv --output=.github/lint/codeql/actions.csv
+cat .github/lint/codeql/*.csv
+```
+
+Every line of the result is a finding. Expected are only the two "Disabling certificate validation" in `tests/api` (`lib/player.js`, `read/reference.js`): the API tests reach the player's self-signed certificate; on GitHub they are dismissed as "used in tests", which the local run does not know.
 
 ## Test IDs
 

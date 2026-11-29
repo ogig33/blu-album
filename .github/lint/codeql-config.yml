@@ -1,4 +1,4 @@
-# Local CodeQL run (README "Development"): the same languages and queries as the default setup of the repository
+# Local CodeQL run (tests/README.md "Static checks"): the same languages and queries as the default setup of the repository
 # on GitHub (JavaScript / TypeScript and GitHub Actions, query suite "default" = code-scanning). GitHub analyses
 # only the published files; these git-ignored folders exist only locally.
 paths-ignore:

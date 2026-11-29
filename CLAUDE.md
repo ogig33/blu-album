@@ -33,12 +33,12 @@ Do not build these; when asked, point to the alternative.
 - `private/` – the owner's private content, git-ignored and never published (missing in worktrees, cloud sessions and clones): `tools/` (API tools), `docs/` (private notes), `library-tools/` (library tagging scripts). Keep every API tool, private note and the owner's library scripts there; public files only say that they exist. The API tests are public (`tests/api`); their fixtures and `config.json` (player address) are git-ignored.
 - `private/docs/blu-album-api-usage.md` – every click of the app with its requests, measurements and endpoint choices.
 - `docs/blu-album-library-guidance.md` – how users should tag their library and set "Optimize Artwork" for the best experience with BluAlbum.
-- `tests/README.md` – test concept: test levels (API, UI, manual), test environments (ENV-1 … ENV-7, ENV-7: emulated phones and tablets), when which tests run, test IDs, rules, keeping tests and docs in step.
+- `tests/README.md` – test concept: test levels (API, UI, manual), test environments (ENV-1 … ENV-7, ENV-7: emulated phones and tablets), when which tests run, static checks (GitHub lint, format, CodeQL and their local commands), test IDs, rules, keeping tests and docs in step.
 - `tests/ui/test-cases.md` – UI test cases: every function of the app per block (input, expected output, real player, local), test data dictionary; update it when a function or a UI test changes.
 - `tests/ui/README.md` – Playwright UI tests: run options, mock and real player, GitHub Actions matrix, updating fixtures.
 - `tests/api/test-cases.md` – API test cases: every request with checks and notes, per block (A, E, V; C, W, S, P; M); update it when an API test changes.
 - `tests/api/README.md` – API tests against the real player (Node.js only): blocks, requirements, run steps, fixtures (git-ignored, like `config.json`), writing tests.
-- `README.md` "Development" – overview of tests (UI, API) and GitHub checks (UI tests, lint, format, CodeQL), local lint, format and CodeQL.
+- `README.md` "Development" – short pointer to `tests/README.md`.
 - `site/index.html` – website on GitHub Pages: one static page, no subpages, plain wording (no sales tone), only the main screenshot (dark / light); published by `.github/workflows/pages.yml` with `docs/screenshots/*-main-view.jpg`.
 - Top of the `<script>` in `blualbum.html` – module overview (order of the modules).
 
@@ -83,7 +83,7 @@ Do not build these; when asked, point to the alternative.
   - Adapt or add the UI test (and `tests/ui/mock-player.js`).
   - Change the code → local tests green (`npm test` in `tests/ui`).
   - CHANGELOG line (only for changes of the app).
-  - Before a push: all UI tests green (`npm run test:all` in `tests/ui`); lint, format and CodeQL clean (commands in README "Development"; CodeQL: only the two known certificate findings of `tests/api`).
+  - Before a push: all UI tests green (`npm run test:all` in `tests/ui`); lint, format and CodeQL clean (commands in `tests/README.md` "Static checks"; CodeQL: only the two known certificate findings of `tests/api`).
 - After a firmware update:
   - Run the API tests `read.test.js` and `write.test.js` (details in `tests/api/README.md`).
   - Fixtures with personal data stay in `tests/api/fixtures/` (git-ignored); copy them to `tests/ui/fixtures` with `node tests/api/sanitize-fixtures.js`.
@@ -92,7 +92,7 @@ Do not build these; when asked, point to the alternative.
 - Test methodology: `tests/README.md` (environments, when which tests run, rules).
   - At most 50 UI tests are marked `local` (column Local of `tests/ui/test-cases.md`; `tests/ui/run.js` stops above it); the limit is reached: a new case gets "–" unless another one gives up its mark. No limit on the total.
   - GitHub runs every UI test in every browser (Safari, Chrome, Edge, Firefox) and system (macOS, Linux, Windows), and on emulated phones and tablets (`--device`; tests marked `mouse` or `desktop` are skipped there).
-  - Lint (ESLint: `blualbum.html`, `tests/ui`, `tests/api`), format (Prettier, test scripts only; `blualbum.html` keeps its compact style) and CodeQL (default setup: JavaScript / TypeScript and GitHub Actions) run on GitHub; locally with the commands in README "Development" (`.github/lint/node_modules` installed 2026-11-27, CodeQL CLI and query packs 2026-11-28).
+  - Lint (ESLint: `blualbum.html`, `tests/ui`, `tests/api`), format (Prettier, test scripts only; `blualbum.html` keeps its compact style) and CodeQL (default setup: JavaScript / TypeScript and GitHub Actions) run on GitHub; locally with the commands in `tests/README.md` "Static checks" (`.github/lint/node_modules` installed 2026-11-27, CodeQL CLI and query packs 2026-11-28).
 
 
 ## Git and publishing
