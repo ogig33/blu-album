@@ -4028,6 +4028,37 @@ test(
   },
 );
 
+test("FTR-21 progress strip: no writes while paused or while the page is hidden", async (t) => {
+  // attribute changes of the strip (position, width, state)
+  await t.page.evaluate(() => {
+    window.progWrites = 0;
+    new MutationObserver((m) => (window.progWrites += m.length)).observe(document.querySelector("#prog"), {
+      attributes: true,
+    });
+  });
+  const writes = async (ms) => {
+    const a = await t.page.evaluate(() => window.progWrites);
+    await t.page.waitForTimeout(ms);
+    return (await t.page.evaluate(() => window.progWrites)) - a;
+  };
+  const hidden = (on) =>
+    t.page.evaluate((on) => {
+      if (on) Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      else delete document.hidden; // the getter of Document again
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, on);
+  await t.page.waitForFunction(() => pos.playing);
+  ok((await writes(1000)) > 0, "playing: the strip moves");
+  await hidden(true);
+  eq(await writes(1000), 0, "hidden page: no writes");
+  await hidden(false);
+  ok((await writes(600)) > 0, "visible again: the strip moves");
+  t.player.state.statusPatch = { state: "pause" };
+  await t.page.waitForFunction(() => !pos.playing);
+  await t.settle(300);
+  eq(await writes(1000), 0, "paused: no writes");
+});
+
 // ---------- 4.10 Full screen (FUL) ----------
 test(
   "FUL-01 FUL-02 FUL-03 full screen: opens from the footer cover, no player controls, Esc",
@@ -5574,6 +5605,53 @@ test(
   },
   { connect: false, overrides: [{ match: /GG\/Genres$/, body: "<browse></browse>" }] },
 );
+
+test("ERR-09 unexpected errors are shown in the status line; aborted requests are none", async (t) => {
+  const msgClass = () => t.page.$eval("#msg", (e) => e.className);
+  // an exception in a callback, a rejected promise nobody waits for
+  await t.page.evaluate(() => setTimeout(() => window.missingFunction()));
+  // Chrome, Firefox: the message of the error; Safari (a page opened as a file): no details (muted)
+  await t.waitMsg(/^Unexpected error: (.*missingFunction|details in the browser's console)/);
+  eq(await msgClass(), "err", "in red");
+  await t.page.evaluate(() => void Promise.reject(new Error("test rejection")));
+  await t.waitMsg("Unexpected error: test rejection");
+  // an aborted request (on purpose, e.g. a cover that left the screen) is no error
+  await t.chip("New");
+  await t.waitMsg(/recently added/);
+  const before = await t.msg();
+  await t.page.evaluate(() => void Promise.reject(new DOMException("aborted", "AbortError")));
+  await t.settle(300);
+  eq(await t.msg(), before, "status line unchanged after an AbortError");
+  // the page errors were caused on purpose
+  ok(t.errors.length >= 2, "the browser reported the errors: " + t.errors.join(" | "));
+  t.errors.length = 0;
+});
+
+test("ERR-10 a request without an answer ends after REQUEST_TIMEOUT: a view, the grid covers", async (t) => {
+  const limit = await t.page.evaluate(() => REQUEST_TIMEOUT);
+  // the page's clock: the time limit passes without waiting for it
+  await t.page.clock.install();
+  // a view: its list request ends with the time-limit message and the popup with the request
+  const list = t.player.state.hold(/quality=hr/);
+  await t.chip("HD");
+  await list.asked();
+  await t.page.clock.runFor(limit + 1000);
+  const p = await t.apiPopup("Loading the albums did not succeed");
+  ok(/quality=hr/.test(p.u), "popup names the request: " + p.u);
+  eq(p.s, `No answer – timed out after ${limit / 1000} s`, "status in the popup");
+  await t.waitMsg(await t.page.evaluate(() => NO_REPLY_MSG));
+  await list.release();
+  // grid covers: two covers without an answer hold both places; after the time limit the others load
+  const covers = [t.player.state.hold(/^\/Artwork/), t.player.state.hold(/^\/Artwork/)];
+  await t.chip("All");
+  await Promise.all(covers.map((c) => c.asked()));
+  const asked = () => t.reqs(/^\/Artwork/).length;
+  const n = asked();
+  await t.page.clock.runFor(limit + 1000);
+  for (let i = 0; i < 50 && asked() <= n; i++) await new Promise((r) => setTimeout(r, 100));
+  ok(asked() > n, `further covers asked after the time limit (${n} -> ${asked()})`);
+  await Promise.all(covers.map((c) => c.release()));
+});
 
 // ---------- 4.16 Security & robustness (SEC) ----------
 test(

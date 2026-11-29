@@ -2079,8 +2079,12 @@ const SVC_LIBRARY = "LocalMusic";
 const LAN_MSG = "Please make sure your browser has permission to access the Local Area Network (LAN).";
 // Connect: the player must answer the first request (top menu, about 1 KB) within CONNECT_TIMEOUT ms,
 // otherwise NO_REPLY_MSG is shown. An address without a device often gets no answer at all, and the
-// browser would wait for minutes. Later requests have no limit (large lists), except the long polling (POLL_LIMIT).
+// browser would wait for minutes.
 const CONNECT_TIMEOUT = 5000;
+// Every other request (lists, commands, covers) ends after REQUEST_TIMEOUT ms without an answer (e.g. the Wi-Fi dropped
+// during it), so a view does not stay at "Loading …" and a cover does not hold its place; the largest list (every
+// album of a library of 30,000 albums, about 3 MB) needs a few seconds. Not the long polling (POLL_LIMIT).
+const REQUEST_TIMEOUT = 30e3;
 // Status long polling starts again when its request is still open after POLL_LIMIT ms (the player holds it for
 // 100 s) or when the visible page had no tick for more than WAKE_GAP ms (the computer slept): a connection broken
 // during the sleep may never answer, and the footer would keep the state from before.
@@ -2267,7 +2271,8 @@ function imgUrl(p, size) {
 // (Access-Control-Allow-Origin: *, API test E24). URLs of other hosts (now playing) are set directly.
 // The blob URL is released once the image is decoded. A failed load fires the element's "error" event.
 // `img` may be an array: the image is fetched once for all of them (now playing: footer and full screen).
-// signal: aborts the request (grid covers, see pumpCovers()): no image, no "error" event.
+// signal: aborts the request (grid covers, see pumpCovers()): no image, no "error" event. Without an answer within
+// REQUEST_TIMEOUT: no image, like a missing cover.
 // True if an image was set.
 async function showImg(img, url, signal) {
   const els = [].concat(img);
@@ -2281,10 +2286,13 @@ async function showImg(img, url, signal) {
     return true;
   }
   let blob = null;
+  const lim = reqLimit(REQUEST_TIMEOUT, signal);
   try {
-    const r = await fetch(url, { signal });
+    const r = await fetch(url, { signal: lim.signal });
     if (r.ok) blob = await r.blob();
-  } catch { // network error: handled below like an HTTP error (a missing cover is no error to show)
+  } catch { // network error, time limit: handled below like an HTTP error (a missing cover is no error to show)
+  } finally {
+    lim.end();
   }
   if (signal?.aborted) {
     els.forEach((e) => e.dataset.src === url && delete e.dataset.src);
@@ -2344,7 +2352,8 @@ let dcCtx = "";
 // (the next version is taken as it is).
 let libVer = "", libOwn = false;
 // Playback position: secs at time t (ms), so the current position can be interpolated between status updates.
-let pos = { secs: 0, total: 0, t: 0, playing: false, canSeek: false };
+// progShown: the values the progress strip shows (tickProg() writes only changes).
+let pos = { secs: 0, total: 0, t: 0, playing: false, canSeek: false }, progShown = "";
 // Volume slider: drag state and rate limiting (at most one request per 150 ms while dragging).
 let dragging = false, vWant = 0, vTimer = 0, vLast = 0;
 // Long polling of /Status. pollId invalidates running loops, pollCtl aborts the pending request (null = no polling),
@@ -2420,25 +2429,39 @@ const ctx = () => base + "|" + epoch;
 // empty menu (API tests E25 / E26).
 const PLAYER_HEADERS = { "Accept-Language": "en" };
 // Status and body of a request without an answer: fetch() rejects with a TypeError on network errors,
-// with a TimeoutError when the time limit of the connect request (CONNECT_TIMEOUT) has passed.
-const noAnswer = (e) => e && e.name === "TimeoutError"
-  ? { status: "No answer – timed out after " + CONNECT_TIMEOUT / 1000 + " s", body: NO_REPLY_MSG }
+// with a TimeoutError when its time limit of ms has passed.
+const noAnswer = (e, ms) => e && e.name === "TimeoutError"
+  ? { status: "No answer – timed out after " + ms / 1000 + " s", body: NO_REPLY_MSG }
   : { status: "No answer – " + (e && e.message || e), body: LAN_MSG };
+// Time limit of a request: `signal` aborts with a TimeoutError after ms (0: no time limit) and with the caller's signal
+// (if any); end() stops the timer once the answer is read. An own timer, not AbortSignal.any() with
+// AbortSignal.timeout(): in WebKit that pair never aborts the request.
+function reqLimit(ms, outer) {
+  if (!ms) return { signal: outer, end() {} };
+  const c = new AbortController(), timer = setTimeout(() => c.abort(new DOMException("No answer", "TimeoutError")), ms);
+  if (outer?.aborted) c.abort(outer.reason);
+  else outer?.addEventListener("abort", () => c.abort(outer.reason), { once: true });
+  return { signal: c.signal, end: () => clearTimeout(timer) };
+}
+// The reason of a failed fetch(): the TimeoutError of its signal (WebKit rejects with a plain AbortError) or its error.
+const whyFailed = (e, signal) => signal?.aborted && signal.reason?.name === "TimeoutError" ? signal.reason : e;
 // api(): parsed XML answer; throws on network errors (TypeError, see errMsg), HTTP errors and player errors (<e>).
 // The error carries url, status and body of the failed request for the API response popup (apiFail).
-async function api(path, init) {
-  const url = base + path;
-  let r;
+// Time limit: `timeout` ms, REQUEST_TIMEOUT by default, none with an own `signal` (long polling).
+async function api(path, { signal, timeout = signal ? 0 : REQUEST_TIMEOUT } = {}) {
+  const url = base + path, lim = reqLimit(timeout, signal);
+  let r, body;
   try {
-    r = await fetch(url, { ...init, headers: PLAYER_HEADERS });
+    r = await fetch(url, { headers: PLAYER_HEADERS, signal: lim.signal });
+    body = await r.text();
   } catch (e) {
-    // Time limit passed: the signal's reason is the TimeoutError (WebKit rejects with a plain AbortError)
-    const why = init && init.signal && init.signal.aborted ? init.signal.reason : null;
-    if (why && why.name === "TimeoutError") throw Object.assign(why, { url }, noAnswer(why));
-    if (e.name !== "AbortError") Object.assign(e, { url }, noAnswer(e));
-    throw e;
+    const why = whyFailed(e, lim.signal);
+    if (why.name !== "AbortError") Object.assign(why, { url }, noAnswer(why, timeout));
+    throw why;
+  } finally {
+    lim.end();
   }
-  const body = await r.text(), status = r.status + " " + r.statusText;
+  const status = r.status + " " + r.statusText;
   if (!r.ok) throw Object.assign(new Error("Player responded with " + r.status), { url, status, body });
   const d = new DOMParser().parseFromString(body, "text/xml");
   if (d.documentElement.tagName === "e") throw Object.assign(new Error(d.querySelector("message")?.textContent || "Player error"), { url, status, body });
@@ -2457,17 +2480,20 @@ function libVersion(id) {
 }
 // apiRaw(): {ok, status, body} without throwing; used where the raw answer is shown to the user.
 async function apiRaw(path) {
+  const lim = reqLimit(REQUEST_TIMEOUT);
   try {
-    const r = await fetch(base + path, { headers: PLAYER_HEADERS });
+    const r = await fetch(base + path, { headers: PLAYER_HEADERS, signal: lim.signal });
     return { ok: r.ok, status: r.status + " " + r.statusText, body: await r.text() };
   } catch (e) {
-    return { ok: false, ...noAnswer(e) };
+    return { ok: false, ...noAnswer(whyFailed(e, lim.signal), REQUEST_TIMEOUT) };
+  } finally {
+    lim.end();
   }
 }
 // Calls /Browse and returns the parsed XML. key = browse key, q = search term.
 // withContextMenuItems=1 makes the player include per-album actions (add to queue, favourites ...);
 // menus = false leaves them out where they are not used (track list of the album popup: about 60 %
-// smaller, play URLs stay). init: fetch options, e.g. the time limit signal of the connect request.
+// smaller, play URLs stay). init: options of api(), e.g. the time limit of the connect request.
 const browse = (key, q, menus = true, init) => api("/Browse?withContextMenuItems=" + (menus ? 1 : 0) + (key ? "&key=" + encodeURIComponent(key) : "") + (q ? "&q=" + encodeURIComponent(q) : ""), init);
 // Player command; on failure the API response popup shows the request. Returns the parsed XML or null.
 const xml = async (path) => {
@@ -2569,7 +2595,7 @@ async function connect() {
   const mine = ctx();
   $("#iphelp").hidden = false;
   try {
-    const topItems = items(await browse("", "", true, { signal: AbortSignal.timeout(CONNECT_TIMEOUT) }));
+    const topItems = items(await browse("", "", true, { timeout: CONNECT_TIMEOUT }));
     if (mine !== ctx()) return; // connected to another player meanwhile
     reached = true;
     $("#iphelp").hidden = true;
@@ -3925,16 +3951,23 @@ function qpanel(open) {
 
 const curPos = () => pos.secs + (pos.playing ? (Date.now() - pos.t) / 1e3 : 0);
 const canSeek = () => pos.canSeek && pos.total > 0;
-// Updates the thin progress strip on top of the footer (4x per second).
+// Updates the thin progress strip on top of the footer (4x per second): only what changed (nothing while paused) and
+// nothing while the page is hidden (updated when it is shown again).
 function tickProg() {
+  if (document.hidden) return;
   const p = $("#prog"), c = Math.min(pos.total || 0, curPos());
-  p.style.setProperty("--w", (pos.total > 0 ? Math.max(0, Math.min(1, c / pos.total)) * 100 : 0).toFixed(2) + "%");
+  const w = (pos.total > 0 ? Math.max(0, Math.min(1, c / pos.total)) * 100 : 0).toFixed(2) + "%";
+  // Read by screen readers instead of the seconds, e.g. "2:17 of 4:05"
+  const text = pos.total > 0 ? fmtTime(c) + " of " + fmtTime(pos.total) : "";
+  const k = [w, canSeek(), Math.round(pos.total), Math.round(c), text].join("|");
+  if (k === progShown) return;
+  progShown = k;
+  p.style.setProperty("--w", w);
   p.classList.toggle("seek", canSeek());
   p.setAttribute("aria-disabled", !canSeek());
   p.setAttribute("aria-valuemax", Math.round(pos.total));
   p.setAttribute("aria-valuenow", Math.round(c));
-  // Read by screen readers instead of the seconds, e.g. "2:17 of 4:05"
-  if (pos.total > 0) p.setAttribute("aria-valuetext", fmtTime(c) + " of " + fmtTime(pos.total));
+  if (text) p.setAttribute("aria-valuetext", text);
   else p.removeAttribute("aria-valuetext");
 }
 // Seeks within the current track (only when the player reports canSeek).
@@ -4537,6 +4570,20 @@ function bindSegment(sel, name, key, apply) {
 /* ---------- Event wiring & start ---------- */
 // Event handlers and start-up code (runs once, in this order).
 
+// Unexpected errors (a bug, not a failed player request) in the status line instead of being lost: an exception in
+// an event handler or callback, a rejected promise nobody waits for. Not an error: an aborted request (on purpose,
+// e.g. a grid cover that left the screen) and the browser's note about a ResizeObserver loop. A failed player
+// request that nobody handled shows its API response popup. The browser still reports them (console, UI tests).
+const unexpected = (e) => {
+  if (!e || e.name === "AbortError") return;
+  if (e.url) return apiFail("The player request did not succeed", e);
+  msg("Unexpected error: " + (e.message || e), true);
+};
+// Safari gives a page opened as a file only "Script error." without the error (muted): no details then
+addEventListener("error", (ev) => /^ResizeObserver loop/.test(ev.message) ||
+  unexpected(ev.error || (ev.message === "Script error." ? "details in the browser's console" : ev.message)));
+addEventListener("unhandledrejection", (ev) => unexpected(ev.reason));
+
 $("#cchg").onclick = () => {
   showConnected(false);
   $("#ip").focus();
@@ -4558,6 +4605,7 @@ setInterval(() => {
   tickProg();
   watchPoll();
 }, 250);
+document.addEventListener("visibilitychange", tickProg);
 $("#prog").addEventListener("click", (e) => {
   const r = $("#prog").getBoundingClientRect();
   seekTo((e.clientX - r.left) / r.width * pos.total);

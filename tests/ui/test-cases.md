@@ -23,17 +23,17 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | ART | 4.6 Artist view | Albums of an artist across sources, favourite state, cache, artist links (several artists, track artists) | 5 | 4 | 1 |
 | POP | 4.7 Album popup | Details, technical data, track list, playing a track, closing, cover in full screen | 22 | 11 | 4 |
 | SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
-| FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 20 | 11 | 4 |
+| FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 21 | 11 | 4 |
 | FUL | 4.10 Full screen | Full-screen now playing view, background from the cover, full-size cover | 7 | 5 | 1 |
 | QUE | 4.11 Queue panel | Pinning, list, remove, reorder (drag and drop, keyboard), shuffle, repeat, save as playlist, clear | 18 | 16 | 5 |
 | PLS | 4.12 Playlists | Playlists chip, playlists as tiles, random playlist, playing / queueing / deleting a playlist, playlist popup, favourite library playlist | 13 | 10 | 3 |
 | SET | 4.13 Settings panel | Panel, chip switches, cover size, design, library settings | 9 | 9 | 1 |
 | ABT | 4.14 About popup | Content, statistics, versions, update check | 6 | 6 | 1 |
-| ERR | 4.15 Error handling | Failed requests in the popup, expected failures not shown, request headers | 8 | 2 | 2 |
+| ERR | 4.15 Error handling | Failed requests in the popup, expected failures not shown, request headers | 10 | 2 | 2 |
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo | 4 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
-| | | **Total** | **199** | **131** | **49** |
+| | | **Total** | **202** | **131** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -251,6 +251,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | FTR-18 | Long polling | Connect; mock answers with an error once | `/Status?timeout=100`, then with `&etag=` of the last answer; at least 1 s between requests, 5 s after an error; no one-off `/Status` / `/Volume` | – | – |
 | FTR-19 | Long polling after sleep / hanging request | Hold a `/Status` long poll; the page clock jumps 60 s ahead (sleep); hold the next one while the clock runs fast without a jump | After the jump at once a new `/Status?timeout=100` without etag, footer shows the new state; a request open longer than 115 s is replaced the same way; no error popup | – | – |
 | FTR-20 | Year after the album, words of line 2 | Something playing from the queue (TD-STATUS `song`); open and close the full screen; new track (mock: `song` 2 with year 1999); stream outside the queue (`streamUrl`) with `title2` ≠ `artist` | Line 2 "… from `title3` (year)", year = `<date>` of `/Playlist?start=<song>&end=<song>`, once per track, also with the full screen closed; follows the new track; stream: no year, line 2 `title2 – title3` without "by" / "from" | read | – |
+| FTR-21 | Progress strip without needless writes | Playing; the page hidden (`visibilitychange`), visible again; paused | Attributes of the strip change while playing and visible, none while the page is hidden or playback is paused | – | – |
 
 ### 4.10 Full screen (FUL)
 
@@ -342,6 +343,8 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | ERR-06 | No genres | Genre lists empty | Error "No genres found. Has the library finished indexing?"; panel open | – | – |
 | ERR-07 | Every failed player request is shown | See CON-07, CON-13, CHP-14, FAV-05, POP-13, SRH-08, QUE-16, ERR-01, ERR-03 | Popup with a title per action, request path without host, status (HTTP status or "No answer – …") and raw answer; status line messages stay | – | – |
 | ERR-08 | Expected failures are not shown | Player without listening modes (FTR-17); statistic list not available (ABT-03); missing cover (SEC-03); aborted or failed status polling (FTR long polling) | No error popup | – | – |
+| ERR-09 | Unexpected errors | An exception in a callback; a rejected promise nobody waits for; a rejected `AbortError` | "Unexpected error: <message>" in red in the status line (Safari, page opened as a file: "details in the browser's console"); an `AbortError` changes nothing | – | – |
+| ERR-10 | Time limit of the player requests | The list of a view gets no answer for `REQUEST_TIMEOUT`; two grid covers get no answer (page clock) | The view ends with `NO_REPLY_MSG` and the popup with the request and "No answer – timed out after 30 s"; after the time limit the other covers are asked | – | – |
 
 ### 4.16 Security & robustness (SEC)
 
