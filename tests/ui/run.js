@@ -5104,7 +5104,15 @@ test(
     const focused = () => t.page.evaluate(() => document.activeElement.id);
     for (const [name, close] of [
       ["back button", () => t.page.click("#sclose")],
-      ["scrim", () => t.page.mouse.click(VIEWPORT.width - 10, VIEWPORT.height / 2)],
+      // in the middle of the scrim right of the panel: near the right edge the click would hit the page's overlay
+      // scrollbar (macOS, WebKit) whenever it is shown, and no click event follows
+      [
+        "scrim",
+        async () => {
+          const right = await t.page.$eval("#side", (e) => e.getBoundingClientRect().right);
+          await t.page.mouse.click((right + VIEWPORT.width) / 2, VIEWPORT.height / 2);
+        },
+      ],
       ["Esc", () => t.page.keyboard.press("Escape")],
     ]) {
       await t.page.click("#gear");
