@@ -137,6 +137,7 @@ Do not build these; when asked, point to the alternative.
 - **No album and track info (`/Info`):** it only redirects to last.fm.
 - **No compilation chip:** the player offers no compilation filter; the `COMPILATION` tag is only in the songs of a single album, and the album artist "Various" is a convention of the library, not a value of the API.
 - **The heart re-reads the context menu** (album or library playlist) after toggling a favourite (1 request) – without it the next click would use a self-built URL.
+- **Quality tag of the player bar as the player reports it:** at the start of an MQA track `/Status` reports another value first (e.g. `hd`) and changes between it and `mqa` for a few seconds, with and without MQA tags (checked 2026-11-29); no delay or smoothing in the app, documented only (`docs/bluos-api.md`, library guidance).
 - **No player status text** (e.g. paused, streaming): niche, not essential. The play / pause button still reflects the state.
 - **Do not use /ui endpoints:** these endpoints are specific to BluOS Controller app and too risky for other clients
 - **No "Recently played" chip:** the only source found for this list is `/ui/RecentlyPlayed` (see the rule above; checked 2026-11-22 with BluOS 4.18.18), the "Recent" album sort means recently added (same as New); no own history in localStorage either, it would miss what other clients play.

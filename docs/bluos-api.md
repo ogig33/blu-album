@@ -138,6 +138,8 @@ GET /Status?timeout=<seconds>&etag=<etag>
 - Without parameters the answer comes at once; with `timeout` the player holds the request up to `timeout` seconds and answers at once on a change (title, position jump, volume, shuffle, repeat, `pid`, `mid`).
 - Clients advance `secs` themselves while `state` is `play` or `stream`.
 - `quality` is `hd` here but `hr` in the library filter. MP3 files report their bitrate; recognise MP3 by `streamFormat`.
+- MQA is recognised only while a track plays: in the first seconds of an MQA track `quality` is not yet `mqa` (e.g. `hd` for a file the library lists as `hd`) and may change between that value and `mqa` several times, then stays `mqa` (within about 10 s); `streamFormat` changes between e.g. `FLAC 24/44.1` and `24/44.1` meanwhile. Each change ends a long poll.
+- `quality` is missing while `state` is `pause`.
 - One long poll on `/Status` *or* [`/SyncStatus`](#get-syncstatus) is usually enough: `syncStat` changes whenever `/SyncStatus` changes.
 - Grouped players: `/Status` of a secondary player is a copy of the primary's; use [`/SyncStatus`](#get-syncstatus) for the volume of each secondary.
 

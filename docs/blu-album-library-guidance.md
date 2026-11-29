@@ -49,6 +49,7 @@ BluOS reads the following tags. The last column says what BluAlbum does with the
 | `COVER` | Cover embedded in the file | Not recommended, see [Cover art](#cover-art). |
 | `COMPOSER` | Composer of the track | Search: a composer's name finds the albums with songs of that composer. |
 | `REPLAYGAIN` | Loudness levelling | Not used by BluAlbum; the player applies it (listening mode setting in the BluOS Controller app). |
+| MQA tags (e.g. `MQAENCODER`, `ORIGINALSAMPLERATE`) | Mark an MQA file | Quality tag MQA in the album popup. Without them the player lists an MQA album as HD; keep the tags the file came with. |
 | `COMPILATION` | Marks a track of a compilation | Not used by BluAlbum: the player offers no compilation filter. Use the album artist instead (see `ALBUMARTIST`). |
 
 Recommendations:
@@ -91,6 +92,8 @@ References:
 | An album appears twice or with tracks missing | `ALBUM` or `ALBUMARTIST` differ between its tracks | Give all tracks the same album and album artist |
 | An album is missing from the decade chips | No `YEAR` tag | Add the release date |
 | An MQA album is missing from the quality chips | BluOS bug: its album filter leaves out some MQA albums (seen with BluOS 4.18.18) | None; find the album with All or the search |
+| An MQA album shows HD in the album popup | No MQA tags in its files | Add the MQA tags, then reindex |
+| The quality tag in the player bar changes between HD and MQA at the start of a track | The player recognises MQA only while it plays | None; it stays MQA after a few seconds |
 | Too many genre chips | Many different or very specific genres | Use one genre per album from a short list |
 | All discs of an album in one list | No `DISCNUMBER` tag | Add the disc number |
 | No heart on the albums of a USB drive | "USB Server Mode" off: the player offers no favourites for the drive | Turn "USB Server Mode" on, or move the albums to a network share |
