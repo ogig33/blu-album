@@ -3546,7 +3546,7 @@ async function openAlbum(a) {
   // Tracks with play links from /Browse; details per song (year, quality, format, artist) from
   // /library/v1/Songs of the same album (service and album/artist query taken from the album key).
   // Both answers are kept for the last POP_CACHE albums (popCache), so opening one of them again sends no request; not an
-  // empty track list (e.g. answered during a rescan of the library): it is asked again next time.
+  // empty track list (e.g. answered during or right after a rescan of the library): it is asked again next time.
   const seq = ++dlgSeq, svc = a.key.split(":")[0], q = a.key.split("?")[1] || "", mine = ctx();
   if (a.pl) return playlistTracks(a, seq);
   try {

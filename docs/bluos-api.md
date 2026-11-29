@@ -1005,6 +1005,7 @@ Tracks of an album:
 
 - Keys are opaque: pass them unchanged, URL-encoded, as `key=`. Paging with `nextKey`; the page size is fixed by the player.
 - With a German `Accept-Language` (as browsers send it) some album keys (`LocalMusic:MG/LocalMusic-Album?…`) answer an empty `<browse type="menu"/>` instead of the tracks; with `Accept-Language: en` or without the header they answer normally.
+- Right after a rescan (see [`/Reindex`](#get-reindex)), album keys may also answer an empty `<browse type="menu"/>`, with any `Accept-Language`, although `indexing` of [`/Status`](#get-status) is already `0` and [`/library/v1/Songs`](#get-libraryv1songs) lists the album's songs; a few minutes later the same key answers the tracks again.
 - Multi-disc albums: the track list has no disc marker; all discs follow in one list. Track *i* is song *i* of [`/library/v1/Songs`](#get-libraryv1songs) for the same album (sorted by `discno`, then `track`), which gives its disc. The number in `text` is the `track` tag; titles may repeat on different discs.
 - Streaming services use keys like `/Albums?service=Tidal&category=masters`; their search answers link to `/Artists|Albums|Songs|Playlists?service=…&expr=…`.
 - Keys of the local library (`LocalMusic`; for the USB drive they start with its id, e.g. `1A2B_3C4D:`):
@@ -2643,6 +2644,7 @@ No parameters.
 - "Reindex music collection" in `/Settings`; the rescan runs in the background.
 - Progress: `indexing` of [`/Status`](#get-status) counts the files read and is `0` again at the end; then the library `id` changes (see [Library functions](#11-library-functions)).
 - With new or changed files the count may stand still for minutes before the end, and library requests may answer late meanwhile.
+- After the end, album keys of [`/Browse`](#get-browse) may answer an empty menu for a few minutes.
 
 ### `GET /Removable`
 
