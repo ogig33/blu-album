@@ -2953,13 +2953,19 @@ test(
     ok(!(await view()) && (await popup()), "a click closes it, the popup stays open");
     // back in the popup: no focus ring after the mouse (WebKit gave the focus to the popup and drew a ring around it)
     const ring = () => t.page.evaluate(() => document.querySelector(":focus-visible")?.id ?? null);
+    // after the keyboard: the focus on the popup's cover, never a ring around the popup; whether the browser draws the
+    // cover's ring after a script focus is its own choice (Firefox: not after Esc)
+    const keyFocus = async (what) => {
+      eq(await t.page.evaluate(() => document.activeElement.id), "dcov", what + ": focus on the popup's cover");
+      ok((await ring()) !== "dlg", what + ": no focus ring around the popup");
+    };
     await t.settle(100);
     eq(await ring(), null, "no focus ring after a click");
     await t.page.click("#dcov");
     ok(await view(), "opened with a click again");
     await t.page.keyboard.press("Escape");
     await t.settle(100);
-    eq(await ring(), "dcov", "Esc: focus ring on the popup's cover");
+    await keyFocus("Esc");
     await t.page.focus("#dcov");
     await t.page.keyboard.press("Enter");
     ok(await view(), "opened with Enter");
@@ -2967,7 +2973,7 @@ test(
     await t.page.keyboard.press("Escape");
     ok(!(await view()) && (await popup()), "Esc closes only the cover");
     await t.settle(100);
-    eq(await ring(), "dcov", "focus back on the popup's cover");
+    await keyFocus("Enter, Esc");
   },
   R,
 );
