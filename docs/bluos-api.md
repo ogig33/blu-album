@@ -332,6 +332,7 @@ GET /Add?service=<svc>&album=<album>&artist=<artist>&albumid=<id>&genre=<genre>&
 - Not documented as a request; appears as `playURL`, `autoplayURL` and `actionURL` in [`/Browse`](#get-browse) answers. Take the URLs from the player instead of building them; [`/Services`](#get-services) lists the parameters per menu entry.
 - Examples: album `/Add?playnow=1&service=LocalMusic&album=…&artist=…`; album to the end `/Add?album=…&artist=…&playnow=-1&service=LocalMusic&where=last`; track `/Add?playnow=1&file=…`.
 - An `autoplayURL` (e.g. `/Add?service=LocalMusic&listindex=0&nextlist=1&where=last&cursor=last&playnow=1&category=FAVOURITES`) replaces the queue with the songs of the list and plays the song at `listindex`.
+- `shuffle=1` switches the queue's shuffle on (as [`/Shuffle`](#get-shuffle)); a later `/Add` without `shuffle` (e.g. a `playURL`) keeps it, so the new songs play shuffled as well.
 - Changes the queue id.
 
 ### `GET /Back`
