@@ -2042,3 +2042,205 @@ request("E49 Search with quality and genre filters", {
     });
   },
 });
+
+request("E50 Tags of the library songs", {
+  url: `http://${env.host}:11000/`,
+  async pre(req) {
+    // Tag check: which songs of the library lack a tag that should always be there (album, title, track number,
+    // artist, album artist, year, genre), which have the optional ones (composer, disc number, compilation), and how
+    // the answers show a missing tag. Reads the songs of every album (3 at a time) and, per genre of the album, the
+    // songs of that genre (no genre per song in any answer). Read only.
+    const svc = vars.libSvc;
+    if (!svc) {
+      req.skip();
+      return;
+    }
+    const H = "http://" + env.host + ":11000";
+    const get = async (p) =>
+      String(
+        (
+          await http.get(H + p, {
+            responseType: "text",
+            transformResponse: (x) => x,
+            headers: { "Accept-Language": "en" },
+          })
+        ).data || "",
+      );
+    const e = encodeURIComponent;
+    const S = "?service=" + e(svc);
+    const pick = (s, t) => dec((s.match(new RegExp("<" + t + ">([^<]*)</" + t + ">")) || [])[1] || "").trim();
+    const albumsOf = async (q) =>
+      [
+        ...(await get("/library/v1/Albums" + S + q + "&section=all")).matchAll(
+          /<album\b([^>]*)>\s*<title>([^<]*)<\/title>\s*<art>([^<]*)<\/art>/g,
+        ),
+      ].map((m) => ({
+        album: dec(m[2]),
+        artist: dec(m[3]),
+        date: (m[1].match(/\sdate="([^"]*)"/) || [])[1] || "",
+      }));
+    const key = (a) => a.album + "\u0000" + a.artist;
+    const pool = async (items, fn) => {
+      let next = 0;
+      const worker = async () => {
+        while (next < items.length) await fn(items[next++]);
+      };
+      await Promise.all([worker(), worker(), worker()]);
+    };
+    const albums = await albumsOf("");
+    const genres = {};
+    for (const g of [...(await get("/library/v1/Genres" + S)).matchAll(/<genre>([^<]*)<\/genre>/g)].map((m) =>
+      dec(m[1]),
+    ))
+      for (const a of await albumsOf("&genre=" + e(g))) (genres[key(a)] = genres[key(a)] || []).push(g);
+    const REQUIRED = {
+      alb: "album",
+      title: "title",
+      track: "track number",
+      art: "artist",
+      albumartist: "album artist",
+      date: "year",
+    };
+    const OPTIONAL = { composer: "composer", discno: "disc number", compilation: "compilation" };
+    await pool(albums, async (a) => {
+      const q = "&album=" + e(a.album) + "&artist=" + e(a.artist);
+      const songs = [...(await get("/library/v1/Songs" + S + q)).matchAll(/<song\b[\s\S]*?<\/song>/g)].map((m) => m[0]);
+      const withGenre = new Set();
+      for (const g of genres[key(a)] || [])
+        for (const m of (await get("/library/v1/Songs" + S + q + "&genre=" + e(g))).matchAll(
+          /<song\b[\s\S]*?<\/song>/g,
+        ))
+          withGenre.add(pick(m[0], "fn"));
+      a.genres = genres[key(a)] || [];
+      // album + artist also lists the songs of an album of the same title with the artist as a track artist only
+      const own = (s) => !pick(s, "albumartist") || pick(s, "albumartist") === a.artist;
+      a.foreign = songs
+        .filter((s) => !own(s))
+        .map((s) => ({ title: pick(s, "title"), art: pick(s, "art"), albumartist: pick(s, "albumartist") }));
+      a.songs = songs.filter(own).map((s) => {
+        const r = {
+          fn: pick(s, "fn"),
+          title: pick(s, "title"),
+          track: pick(s, "track"),
+          art: pick(s, "art"),
+          date: pick(s, "date"),
+          disc: pick(s, "discno"),
+        };
+        r.missing = Object.keys(REQUIRED).filter((t) => !pick(s, t));
+        if (!withGenre.has(r.fn)) r.missing.push("genre");
+        r.optional = Object.keys(OPTIONAL).filter((t) => pick(s, t));
+        return r;
+      });
+    });
+    const tags = { ...REQUIRED, genre: "genre" };
+    const report = { albums: albums.length, songs: 0, required: {}, optional: {}, duplicateTracks: [] };
+    for (const t of Object.keys(tags)) report.required[t] = { songs: 0, albums: [] };
+    for (const t of Object.keys(OPTIONAL)) report.optional[t] = { songs: 0, albums: 0 };
+    for (const a of albums) {
+      report.songs += a.songs.length;
+      for (const t of Object.keys(tags)) {
+        const n = a.songs.filter((s) => s.missing.includes(t)).length;
+        report.required[t].songs += n;
+        if (n) report.required[t].albums.push(a.album + " / " + a.artist + " (" + n + " of " + a.songs.length + ")");
+      }
+      for (const t of Object.keys(OPTIONAL)) {
+        const n = a.songs.filter((s) => s.optional.includes(t)).length;
+        report.optional[t].songs += n;
+        if (n) report.optional[t].albums++;
+      }
+      // The same track number twice on one disc (songs without a disc number count as one disc)
+      const seen = {};
+      for (const s of a.songs.filter((x) => x.track)) {
+        const k = (s.disc ? "disc " + s.disc : "no disc") + ", track " + s.track;
+        (seen[k] = seen[k] || []).push(s.title);
+      }
+      for (const [k, titles] of Object.entries(seen))
+        if (titles.length > 1)
+          report.duplicateTracks.push(a.album + " / " + a.artist + ": " + k + ": " + titles.join(" | "));
+    }
+    // Behaviour of the answers, checked where the library has such albums
+    const noTrack = albums.find((a) => a.songs.some((s) => s.missing.includes("track")));
+    const noAlbumArtist = albums.filter(
+      (a) =>
+        a.songs.length &&
+        a.songs.every((s) => s.missing.includes("albumartist")) &&
+        new Set(a.songs.map((s) => s.art)).size === 1,
+    );
+    vars.e50 = JSON.stringify({
+      report,
+      emptyAlbums: albums.filter((a) => !a.songs.length).map((a) => a.album + " / " + a.artist),
+      dateMismatch: albums
+        .filter((a) => !!a.date !== a.songs.some((s) => s.date))
+        .map((a) => a.album + " / " + a.artist),
+      noTrack: noTrack && {
+        album: noTrack.album + " / " + noTrack.artist,
+        songs: noTrack.songs.map((s) => ({ title: s.title, track: s.track || null })),
+      },
+      noAlbumArtist: noAlbumArtist.map((a) => ({ album: a.album, artist: a.artist, art: a.songs[0].art })),
+      foreign: albums
+        .filter((a) => a.foreign.length)
+        .map((a) => ({
+          album: a.album,
+          artist: a.artist,
+          songs: a.foreign,
+          sameTitle: albums.some((b) => b.album === a.album && a.foreign.every((s) => s.albumartist === b.artist)),
+        })),
+    });
+    req.url = noTrack
+      ? H +
+        "/Browse?withContextMenuItems=0&key=" +
+        e(
+          svc +
+            ":MG/" +
+            svc +
+            "-Album?" +
+            ("album=" + e(noTrack.album) + "&artist=" + e(noTrack.artist)).replace(/%20/g, "+"),
+        )
+      : H + "/library/v1/Genres" + S;
+  },
+  async post() {
+    const r = JSON.parse(vars.e50);
+    save("explore-50-tags.json", JSON.stringify(r, null, 2));
+    console.log(r.report.albums + " albums, " + r.report.songs + " songs");
+    for (const [t, x] of Object.entries(r.report.required)) {
+      console.log("missing " + t + ": " + x.songs + " songs in " + x.albums.length + " albums");
+      x.albums.forEach((a) => console.log("  " + a));
+    }
+    for (const [t, x] of Object.entries(r.report.optional))
+      console.log("optional " + t + ": " + x.songs + " songs in " + x.albums + " albums");
+    console.log("same track number twice on a disc: " + r.report.duplicateTracks.length);
+    r.report.duplicateTracks.forEach((d) => console.log("  " + d));
+    r.foreign.forEach((a) =>
+      console.log(
+        "songs of another album in " + a.album + " / " + a.artist + ": " + a.songs.map((s) => s.title).join(", "),
+      ),
+    );
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e50);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("every album has songs", () => expect(r.emptyAlbums).to.deep.equal([]));
+    if (r.foreign.length)
+      test("album + artist: also songs of an album of the same title with the artist as track artist", () =>
+        r.foreign.forEach((a) => {
+          expect(a.sameTitle, a.album).to.equal(true);
+          a.songs.forEach((s) => expect(s.art.split(/,\s*/), a.album).to.include(a.artist));
+        }));
+    test("album list: a year only when a song of the album has one", () => expect(r.dateMismatch).to.deep.equal([]));
+    if (r.noAlbumArtist.length)
+      test("no album artist tag, one track artist: the album list names the track artist", () =>
+        r.noAlbumArtist.forEach((a) => expect(a.artist, a.album).to.equal(a.art)));
+    if (r.noTrack) {
+      const songs = r.noTrack.songs;
+      const none = songs.filter((s) => s.track === null);
+      const tracks = [...String(res.body || "").matchAll(/<item\b[^>]*\stype="track"[^>]*>/g)].map((m) =>
+        dec((m[0].match(/\stext="([^"]*)"/) || [])[1] || ""),
+      );
+      test("songs without a track number come first", () =>
+        expect(songs.slice(0, none.length).every((s) => s.track === null)).to.equal(true));
+      test("one track per song", () => expect(tracks.length).to.equal(songs.length));
+      test("track text: no number without the tag, else '<track>. <title>'", () =>
+        expect(tracks).to.deep.equal(songs.map((s) => (s.track === null ? s.title : s.track + ". " + s.title))));
+    }
+  },
+});

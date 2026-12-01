@@ -1010,6 +1010,7 @@ Tracks of an album:
 - With a German `Accept-Language` (as browsers send it) some album keys (`LocalMusic:MG/LocalMusic-Album?…`) answer an empty `<browse type="menu"/>` instead of the tracks; with `Accept-Language: en` or without the header they answer normally.
 - Right after a rescan (see [`/Reindex`](#get-reindex)), album keys may also answer an empty `<browse type="menu"/>`, with any `Accept-Language`, although `indexing` of [`/Status`](#get-status) is already `0` and [`/library/v1/Songs`](#get-libraryv1songs) lists the album's songs; a few minutes later the same key answers the tracks again.
 - Multi-disc albums: the track list has no disc marker; all discs follow in one list. Track *i* is song *i* of [`/library/v1/Songs`](#get-libraryv1songs) for the same album (sorted by `discno`, then `track`), which gives its disc. The number in `text` is the `track` tag; titles may repeat on different discs.
+- Album track list: `text` is "<track>. <title>"; a song without a track number tag shows only its title and comes first. Like [`/library/v1/Songs`](#get-libraryv1songs) with `album` and `artist`, it also lists the songs of another album of the same title on which the album artist is a track artist.
 - Streaming services use keys like `/Albums?service=Tidal&category=masters`; their search answers link to `/Artists|Albums|Songs|Playlists?service=…&expr=…`.
 - Keys of the local library (`LocalMusic`; for the USB drive they start with its id, e.g. `1A2B_3C4D:`):
 
@@ -1814,7 +1815,7 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 | Parameter | Meaning |
 |---|---|
 | `service` | `LocalMusic` or the USB id |
-| `album` | with `artist`: all songs of the album with technical data |
+| `album` | with `artist`: all songs of the album with technical data, plus the songs of another album of the same title on which `artist` is a track artist |
 | `artist` | all songs whose album artist or track artist is exactly this name, one answer |
 | `composer` | songs of the composer |
 | `section` | songs of the section, paged; `all` only with `length=1` (index), else empty |
@@ -1854,7 +1855,8 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 | `samplerate`, `samplebits`, `channels`, `bitrate`, `atype` | technical data; `atype` = file type (e.g. `flc`) |
 | `songID` | song id |
 | `art` | track artist |
-| `alb`, `title`, `track`, `date`, `time` | album, title, track number, year, length in s |
+| `alb`, `title`, `date`, `time` | album, title, year, length in s |
+| `track` | track number (only with the tag) |
 | `composer` | composer (only with the tag) |
 | `discno` | disc number (only with the tag) |
 | `albumartist`, `compilation` | album artist and `1` on samplers (only with the tags) |
@@ -1868,8 +1870,9 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 - Empty with only `service`, and with `genre` or `quality` alone.
 - `composer` wins over `artist`. No filter for other tags (e.g. `year`, `albumartist`, `discno`, `samplerate`).
 - No genre per song, and no parameter adds one (as in [`/library/v1/Albums`](#get-libraryv1albums)); `genre` with `album` and `artist` filters the songs (an unknown genre answers empty).
+- No ReplayGain values, neither here nor in [`/Status`](#get-status); only the player setting `replayGainMode` (see [`/audiomodes`](#get-post-audiomodes)).
 - Paged lists (`section`, `genre`, `all`) lack the technical attributes and `songID`, `track`, `date`, `time`.
-- Songs are sorted by `discno`, then `track` – the order of the album track list of [`/Browse`](#get-browse).
+- Songs are sorted by `discno`, then `track` – the order of the album track list of [`/Browse`](#get-browse); songs without `track` come first.
 - Without `albumartist` the album artist is the `art` of the album in [`/library/v1/Albums`](#get-libraryv1albums).
 - Songs with `quality` `mqaBrowse` are missing from the quality lists of `/library/v1/Albums`.
 
