@@ -55,7 +55,7 @@ Do not build these; when asked, point to the alternative.
 - **Avoid self-built API URLs.** Play / queue / favourite URLs come from `/Browse`; the only exceptions are the `/library/v1` lists (New, Favourites, quality, decades, genres, album artist search), built by the fixed pattern in `libAlbum()`, and the artist's browse menu `<svc>:MG/LocalMusic-Artist?artist=…` of the artist view (`artistAlbums()`; an artist name carries no browse key).
 - **Store changes at the player.** Favourites, playlists and every other change the player supports are stored there, so they persist across sessions and are visible in other player clients. localStorage only for conveniences (see "Code conventions").
 - **Expose API errors.** Show failed player requests to the user (network error, HTTP status other than 200, `<e>` answer) with the endpoint URL and the error answer. Exceptions: expected failures – `/audioPreset` on players without listening modes, status polling (aborted or retried), missing covers, statistic lists that are not available. Unexpected errors (exceptions, unhandled rejections) go to the status line (`unexpected()`).
-- **Check layout changes in Safari** as well (see "Known pitfalls"), and on touch screens in the iOS Simulator (iPhone portrait, iPad portrait and landscape).
+- **Check layout changes in Safari** as well (see "Known pitfalls"); on touch screens in the iOS Simulator (iPhone portrait, iPad portrait and landscape) only when the owner asks.
 
 ## Documentation
 

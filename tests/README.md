@@ -44,7 +44,7 @@ In the UI environments the app runs as a `file://` page in a fresh browser profi
 | Unknown player behaviour, before using it | A new or extended API test, run on its own | ENV-6 |
 | Before a push | Every UI test; lint, format and CodeQL ([Static checks](#static-checks)) | ENV-1 (`npm run test:all`) |
 | Push, pull request, Mondays, on demand | Every UI test in every browser, system and window size, and on emulated phones and tablets; lint, format and CodeQL (CodeQL also weekly) | ENV-2, ENV-7 |
-| After a layout change | The UI tests on an emulated phone (`--device`); main views on touch screens | ENV-7, ENV-5 |
+| After a layout change | The UI tests on an emulated phone (`--device`); on request, main views on touch screens | ENV-7, ENV-5 |
 | Before and after a change of loading, rendering, sorting or search | `node perf.js` in `tests/ui`, compared with the previous result | ENV-1 |
 | After a firmware update | `read.test.js` and `write.test.js`, new fixtures, every UI test; optionally the UI tests against the player | ENV-6, ENV-1, ENV-3 |
 | Before a release | The Safari app | ENV-4 |
