@@ -1300,6 +1300,7 @@ The image (HTTP 200, e.g. `image/jpeg`). Without `followRedirects=1` a library s
 **Notes**
 
 - Take the URL from the `image` attribute of an answer and append `followRedirects=1`.
+- An album of the library without a cover answers the player's placeholder (HTTP 200, `image/jpeg`, a note in a grey frame; the same image for every such album); with "Optimize Artwork" off (`resizeall`, see [`/Settings`](#get-settings)) a cover file over 600 KB answers another placeholder (grey). An album that does not exist answers HTTP 200 `<artwork>none found</artwork>` (`application/xml`).
 - CORS: `Access-Control-Allow-Origin: *`, also for `Origin: null` (a page opened as a file).
 - No cache headers (`Cache-Control`, `Expires`, `ETag`, `Last-Modified`).
 

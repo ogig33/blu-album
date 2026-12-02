@@ -2244,3 +2244,114 @@ request("E50 Tags of the library songs", {
     }
   },
 });
+
+request("E51 Albums without a cover or with a cover over 600 KB", {
+  url: `http://${env.host}:11000/Artwork`,
+  async pre(req) {
+    // Cover check: which albums of the library show a placeholder instead of their cover? /Artwork answers every
+    // album of the library with an image: an album without a cover gets the player's placeholder (a note in a grey
+    // frame), with "Optimize Artwork" off a cover file over 600 KB another one (grey, 494 x 494 px); each is the same
+    // image for all such albums. Reads the cover of every album (3 at a time, 60 x 60 px; about 3 minutes for 2000
+    // albums), each image that albums of different album artists share once more in full size, then asks the cover
+    // of an album that does not exist. Read only.
+    const svc = vars.libSvc;
+    if (!svc) {
+      req.skip();
+      return;
+    }
+    const H = "http://" + env.host + ":11000";
+    const e = encodeURIComponent;
+    const { createHash } = require("node:crypto");
+    const text = async (p) =>
+      String(
+        (
+          await http.get(H + p, {
+            responseType: "text",
+            transformResponse: (x) => x,
+            headers: { "Accept-Language": "en" },
+          })
+        ).data || "",
+      );
+    const optimize =
+      ((await text("/Settings?id=library")).match(/<setting\b[^>]*\sid="resizeall"[^>]*\svalue="([^"]*)"/) || [])[1] ||
+      "";
+    const albums = [
+      ...(await text("/library/v1/Albums?service=" + e(svc) + "&section=all")).matchAll(
+        /<album\b[^>]*>\s*<title>([^<]*)<\/title>\s*<art>([^<]*)<\/art>/g,
+      ),
+    ].map((m) => ({ album: dec(m[1]), artist: dec(m[2]) }));
+    const art = (q, size) =>
+      H + "/Artwork?service=" + e(svc) + q + (size ? "&width=60&height=60" : "") + "&followRedirects=1";
+    const albumQ = (a) => "&album=" + e(a.album) + "&artist=" + e(a.artist);
+    const image = (a, size) =>
+      http.get(art(albumQ(a), size), { responseType: "arraybuffer", validateStatus: () => true });
+    // Width and height of a JPEG (start of frame), "" for other images
+    const dims = (b) => {
+      for (let i = 2; i + 9 < b.length;) {
+        if (b[i] !== 0xff) return "";
+        if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return b.readUInt16BE(i + 7) + " x " + b.readUInt16BE(i + 5);
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+      return "";
+    };
+    let next = 0;
+    const worker = async () => {
+      while (next < albums.length) {
+        const a = albums[next++];
+        const r = await image(a, true);
+        a.status = r.status;
+        a.type = String(r.headers["content-type"] || "");
+        a.hash = createHash("md5").update(r.data).digest("hex");
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    // Placeholders: images shared by albums of different album artists (albums of one artist may share a real cover,
+    // e.g. two editions of an album). The grey one of a cover over 600 KB is 494 x 494 px in full size; of the others
+    // the one most albums share is the placeholder of a missing cover.
+    const byHash = {};
+    for (const a of albums.filter((x) => x.status === 200 && x.type.startsWith("image/")))
+      (byHash[a.hash] = byHash[a.hash] || []).push(a);
+    const shared = [];
+    for (const g of Object.values(byHash).filter((x) => new Set(x.map((a) => a.artist)).size > 1)) {
+      const full = (await image(g[0], false)).data;
+      shared.push({ albums: g, size: dims(full), bytes: full.length });
+    }
+    shared.sort((p, q) => q.albums.length - p.albums.length);
+    const tooLarge = shared.filter((g) => g.size === "494 x 494");
+    const others = shared.filter((g) => !tooLarge.includes(g));
+    const names = (g) => g.albums.map((a) => a.album + " / " + a.artist);
+    vars.e51 = JSON.stringify({
+      albums: albums.length,
+      optimize,
+      noImage: albums
+        .filter((a) => a.status !== 200 || !a.type.startsWith("image/"))
+        .map((a) => a.album + " / " + a.artist + " (" + a.status + " " + a.type + ")"),
+      noCover: others.length ? names(others[0]) : [],
+      noCoverImage: others.length ? others[0].size + ", " + others[0].bytes + " bytes" : "",
+      tooLarge: tooLarge.flatMap(names),
+      otherShared: others.slice(1).map((g) => ({ image: g.size + ", " + g.bytes + " bytes", albums: names(g) })),
+    });
+    req.url = art("&album=" + e("No such album") + "&artist=" + e("Nobody"), true);
+  },
+  async post() {
+    const r = JSON.parse(vars.e51);
+    save("explore-51-album-covers.json", JSON.stringify(r, null, 2));
+    console.log(r.albums + ' albums, "Optimize Artwork" ' + (r.optimize || "unknown"));
+    console.log("without a cover (placeholder " + (r.noCoverImage || "-") + "): " + r.noCover.length);
+    r.noCover.forEach((a) => console.log("  " + a));
+    console.log("cover file over 600 KB (grey placeholder, 494 x 494): " + r.tooLarge.length);
+    r.tooLarge.forEach((a) => console.log("  " + a));
+    if (r.optimize !== "OFF") console.log('  (only found with "Optimize Artwork" off)');
+    r.otherShared.forEach((g) => console.log("same image (" + g.image + "): " + g.albums.join(" | ")));
+    r.noImage.forEach((a) => console.log("no image: " + a));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e51);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("unknown album: <artwork>none found</artwork> (XML)", () => {
+      expect(String(res.header("content-type"))).to.match(/xml/);
+      expect(String(res.body || "")).to.match(/<artwork>none found<\/artwork>/);
+    });
+    test("every album of the library answers an image", () => expect(r.noImage).to.deep.equal([]));
+  },
+});
