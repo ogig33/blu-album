@@ -4548,9 +4548,16 @@ function bindSwitch(sel, key, apply, def = true) {
 function chipRow(on) {
   store.set("chiprow", on ? "1" : "0");
   document.body.classList.toggle("nochips", !on);
+  $("#fbtn").setAttribute("aria-expanded", on);
+  fbtnLabel();
+}
+// The chip row is shown, but scrolled away: its top lies under the sticky header.
+const chipsAway = () =>
+  !document.body.classList.contains("nochips") && $("#az").getBoundingClientRect().top < $("header").getBoundingClientRect().bottom - 1;
+// Label of the filter button: what a click does (scroll back to the chip row scrolled away, or hide / show it).
+function fbtnLabel() {
   const b = $("#fbtn");
-  b.setAttribute("aria-expanded", on);
-  b.title = on ? "Hide filter chips" : "Show filter chips";
+  b.title = chipsAway() ? "Scroll to the filter chips" : document.body.classList.contains("nochips") ? "Show filter chips" : "Hide filter chips";
   b.setAttribute("aria-label", b.title);
 }
 // Segmented control (buttons with data-<name>): apply(value) applies it and returns the valid value.
@@ -4790,9 +4797,15 @@ $("#sort").onchange = (e) => {
 };
 bindSegment("#themes", "theme", "theme", applyTheme);
 bindSegment("#sizes", "size", "tile", applySize);
-// Filter button in the header: the whole chip row (restored, shown by default)
+// Filter button in the header: the whole chip row (restored, shown by default); with the chip row scrolled away a
+// click scrolls back to the top instead (label set on hover and focus)
 chipRow(store.get("chiprow") !== "0");
-$("#fbtn").onclick = () => chipRow(document.body.classList.contains("nochips"));
+$("#fbtn").onclick = () => {
+  if (chipsAway()) scrollTo(0, 0);
+  else chipRow(document.body.classList.contains("nochips"));
+  fbtnLabel();
+};
+$("#fbtn").onpointerenter = $("#fbtn").onfocus = fbtnLabel;
 // Genre, quality and decade chips: off by default. Decade chips switched on are loaded for the open sources
 // (1 request per source).
 bindSwitch("#gsw", "genrechips", (on) => $("#az").classList.toggle("nog", !on), false);

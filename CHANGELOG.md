@@ -2,6 +2,9 @@
 
 All notable changes to BluAlbum. Versions follow [semantic versioning](https://semver.org/): PATCH for fixes and visual changes, MINOR for new features.
 
+## Unreleased
+- Filter button: with the chip row scrolled away, a click jumps back to the top.
+
 ## 0.15.0
 - Fix: the search by composer no longer floods the player with requests when many composers match.
 - Fix: with the settings panel open, the keyboard and screen readers stay in the panel; closing it returns to the settings button.

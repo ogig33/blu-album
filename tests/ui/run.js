@@ -5178,7 +5178,7 @@ test(
 );
 
 test(
-  "SET-02 SET-03 chip switches hide genres / quality, stored, on again; Playlists chip always shown; filter button hides the chip row",
+  "SET-02 SET-03 chip switches hide genres / quality, stored, on again; Playlists chip always shown; filter button hides the chip row or scrolls back to it",
   async (t) => {
     await t.page.click("#gear");
     const visible = () =>
@@ -5215,6 +5215,21 @@ test(
     ok(!(await t.page.isVisible("#az")), "hidden chip row remembered");
     await t.page.click("#fbtn");
     ok(await t.page.isVisible("#az"), "chip row back");
+    // Chip row scrolled away under the header: a click scrolls back to the top, the chip row stays shown
+    await t.all();
+    await t.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await t.settle(100);
+    ok((await t.page.evaluate(() => scrollY)) > 0, "page scrolled down");
+    await t.page.hover("#fbtn");
+    eq(await t.page.getAttribute("#fbtn", "aria-label"), "Scroll to the filter chips", "label says what a click does");
+    await t.page.click("#fbtn");
+    eq(await t.page.evaluate(() => scrollY), 0, "scrolled to the top");
+    ok(await t.page.isVisible("#az"), "chip row still shown");
+    eq(
+      [await t.page.getAttribute("#fbtn", "aria-expanded"), await t.page.getAttribute("#fbtn", "aria-label")],
+      ["true", "Hide filter chips"],
+      "button state and label",
+    );
   },
   R,
 );
