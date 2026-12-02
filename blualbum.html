@@ -2108,9 +2108,10 @@ const TILE = { s: "110px", m: "150px", l: "220px" };
 // 3000 px; larger originals are scaled down to it (API test E31).
 // The stored cover has 600 px when "Optimize Artwork" is on.
 const COVER_FULL = 3000;
-// Grid covers: asked in the size of a tile (column width × pixel ratio, rounded up to COVER_STEP px; from COVER_MAX px
-// without a size, which gives at most 600 px), at most COVER_PARALLEL at a time: the player works on about 2 covers at
-// once and queues the rest, more requests only wait longer (private/docs/blu-album-api-usage.md).
+// Grid covers: asked in the size of a tile (column width × pixel ratio, rounded up to COVER_STEP px, at most COVER_MAX
+// px; always with a size: without one the player stretches a cover that is not square to 600 × 600), at most
+// COVER_PARALLEL at a time: the player works on about 2 covers at once and queues the rest, more requests only wait
+// longer (private/docs/blu-album-api-usage.md).
 const COVER_STEP = 50, COVER_MAX = 600, COVER_PARALLEL = 2;
 // Album grid: only the rows within WIN_PX above and below the screen are rendered (more than the 800 px in which
 // covers are loaded).
@@ -3299,8 +3300,8 @@ function gridCoverPx() {
   const px = Math.ceil(parseFloat(getComputedStyle($("#grid")).gridTemplateColumns) * devicePixelRatio / COVER_STEP) * COVER_STEP;
   return px > 0 ? Math.min(px, COVER_MAX) : COVER_MAX;
 }
-// Cover URL of a grid tile in the size coverPx (COVER_MAX: without a size).
-const gridCoverUrl = (p) => imgUrl(p, coverPx < COVER_MAX ? coverPx : 0);
+// Cover URL of a grid tile in the size coverPx.
+const gridCoverUrl = (p) => imgUrl(p, coverPx);
 // A grid cover came near the visible area (near = true) or left it: waits to be asked, or is not asked / aborted.
 function coverNear(img, near) {
   if (near) {

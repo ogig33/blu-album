@@ -5,6 +5,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 ## Unreleased
 - Filter button: with the chip row scrolled away, a click jumps back to the top.
 - Fix: covers that are not square are shown whole instead of cut off.
+- Fix: covers that are not square are no longer stretched in large grid tiles.
 
 ## 0.15.0
 - Fix: the search by composer no longer floods the player with requests when many composers match.

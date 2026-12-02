@@ -1198,14 +1198,13 @@ test(
   "GRD-12 grid covers in the size of a tile, asked again in a larger size when the tiles grow",
   async (t) => {
     await t.all();
-    // column width × pixel ratio, rounded up to 50 px; from 600 px without a size
+    // column width × pixel ratio, rounded up to 50 px, at most 600 px (also asked with the size: without one the
+    // player stretches a cover that is not square)
     const want = () =>
-      t.page.$eval(
-        "#grid",
-        (g) => Math.ceil((parseFloat(getComputedStyle(g).gridTemplateColumns) * devicePixelRatio) / 50) * 50,
+      t.page.$eval("#grid", (g) =>
+        Math.min(600, Math.ceil((parseFloat(getComputedStyle(g).gridTemplateColumns) * devicePixelRatio) / 50) * 50),
       );
-    const sized = (px) => (u) =>
-      px >= 600 ? !/[?&](width|height)=/.test(u) : u.endsWith(`&width=${px}&height=${px}&followRedirects=1`);
+    const sized = (px) => (u) => u.endsWith(`&width=${px}&height=${px}&followRedirects=1`);
     const m = await want();
     const urls = await t.page.$$eval("#grid .cov img", (i) => i.map((x) => x.dataset.url));
     ok(urls.length > 0 && urls.every(sized(m)), `grid covers asked in ${m} px: ${urls[0]}`);
@@ -1220,12 +1219,12 @@ test(
       return px > old && px;
     }, m);
     const px = Math.min(600, await l.jsonValue());
-    if (m >= 600) return; // both without a size
+    if (m >= 600) return; // both 600 px
     // the tiles' covers get the new size after the next layout (ResizeObserver)
     await t.page.waitForFunction(
       (p) =>
         [...document.querySelectorAll("#grid .cov img")].every((i) =>
-          p >= 600 ? !/[?&]width=/.test(i.dataset.url) : i.dataset.url.includes(`&width=${p}&height=${p}&`),
+          i.dataset.url.includes(`&width=${p}&height=${p}&`),
         ),
       px,
     );
