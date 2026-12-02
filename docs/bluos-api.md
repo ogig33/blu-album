@@ -1300,6 +1300,7 @@ The image (HTTP 200, e.g. `image/jpeg`). Without `followRedirects=1` a library s
 **Notes**
 
 - Take the URL from the `image` attribute of an answer and append `followRedirects=1`.
+- With `width` / `height` the image keeps its aspect ratio and is scaled to cover the box, never beyond the original and not cut (e.g. a cover of 1500 × 1348 with `width=300&height=300`: 333 × 300). Without a size a library cover answers 600 × 600, a cover that is not square stretched to it.
 - An album of the library without a cover answers the player's placeholder (HTTP 200, `image/jpeg`, a note in a grey frame; the same image for every such album); with "Optimize Artwork" off (`resizeall`, see [`/Settings`](#get-settings)) a cover file over 600 KB answers another placeholder (grey). An album that does not exist answers HTTP 200 `<artwork>none found</artwork>` (`application/xml`).
 - CORS: `Access-Control-Allow-Origin: *`, also for `Origin: null` (a page opened as a file).
 - No cache headers (`Cache-Control`, `Expires`, `ETag`, `Last-Modified`).

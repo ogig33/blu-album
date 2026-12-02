@@ -5928,6 +5928,22 @@ test(
   { ...R, connect: false },
 );
 
+// Covers that are not square are shown whole in their square frame (the player keeps the aspect ratio when scaling)
+test(
+  "LAY-05 covers shown whole: grid, popup, footer and full screen",
+  async (t) => {
+    await t.page.waitForFunction(() => document.querySelector("#grid .item .cov img"));
+    await openAlbumBy(t, 'x.key.startsWith("LocalMusic")');
+    const fit = await t.page.evaluate(() =>
+      ["#grid .item .cov img", "#dimg", "#cov", "#fimg"].map(
+        (s) => getComputedStyle(document.querySelector(s)).objectFit,
+      ),
+    );
+    eq(fit, ["contain", "contain", "contain", "contain"], "object-fit of grid, popup, footer and full-screen cover");
+  },
+  { ...R, needs: ["library"] },
+);
+
 // ---------- 4.18 Regression & session (REG) ----------
 test(
   "REG-01 connect: no playback command on page load (regression)",
