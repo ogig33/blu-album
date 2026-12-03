@@ -575,6 +575,9 @@ async function start(browser, opts = {}) {
   const ready = async () => {
     await page.waitForFunction(() => document.querySelectorAll("#az button").length > 5);
     await page.waitForFunction(() => !/Loading/.test(document.querySelector("#msg").textContent));
+    // The settings panel closed on connect has slid out: until then it covers the settings button (on a phone its
+    // back button lies on it), and Playwright retries a click on the button with a forced scroll of the page
+    await page.waitForFunction(() => !document.querySelector("#side").getAnimations().length);
   };
   // Connects to `ip` with the settings panel (opens it if needed), wait = wait for the default view
   const connect = async (ip = IP, wait = true) => {
