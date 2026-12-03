@@ -31,9 +31,9 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | ABT | 4.14 About popup | Content, statistics, versions, update check | 6 | 6 | 1 |
 | ERR | 4.15 Error handling | Failed requests in the popup, expected failures not shown, request headers | 10 | 2 | 2 |
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
-| LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo, whole covers | 5 | 5 | 1 |
+| LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo, covers that are not square | 5 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
-| | | **Total** | **203** | **132** | **49** |
+| | | **Total** | **203** | **131** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -364,7 +364,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | LAY-02 | Keyboard and screen reader labels | Queue pinned; all visible controls; Tab on the chip row | Every control has a name (`aria-label`, text, title or label); chips have `aria-pressed`, switches `aria-checked`, menu, filter and queue button `aria-expanded`; the toast is a status message (`role="status"`, announced by screen readers); Tab moves to the next chip (Safari: Option-Tab, its default for buttons) | read | – |
 | LAY-03 | Favicon | Open the app (no connection) | `link rel="icon"` is an embedded SVG (`data:` URI, no request): double note knocked out of a circle, dark in light mode and cream in dark mode (`prefers-color-scheme`); the image loads; the tab shows it in Chrome, Edge and Firefox (Safari shows no favicon for `file://` pages) | read | – |
 | LAY-04 | Header logo | Open the app (no connection) | Settings button first, then the app logo (double note in a circle, text colour) left of the title "BluAlbum" | read | – |
-| LAY-05 | Covers shown whole | Grid, album popup, footer and full screen | Covers fit their square frame (`object-fit: contain`): a cover that is not square is not cut off, bands of the frame remain | read | – |
+| LAY-05 | Covers that are not square | Mock covers 2:1 (grid, footer, full screen) and 1:2 (album popup) | Grid and footer: square frame, the cover whole in it (`object-fit: contain`). Popup and full screen: the square is only the bounding box, the cover keeps its aspect ratio and fills it in one direction, no frame around the square, the cover has its own shadow (no bands) | – | – |
 
 ### 4.18 Regression & session (REG)
 

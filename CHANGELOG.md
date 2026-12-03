@@ -4,7 +4,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 
 ## Unreleased
 - Filter button: with the chip row scrolled away, a click jumps back to the top.
-- Fix: covers that are not square are shown whole instead of cut off.
+- Fix: covers that are not square are shown whole instead of cut off; in the album popup and the full screen without bands beside them.
 - Fix: covers that are not square are no longer stretched in large grid tiles.
 
 ## 0.15.0

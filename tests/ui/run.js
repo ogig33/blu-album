@@ -4166,8 +4166,8 @@ test("FUL-06 background colour from the cover", async (t) => {
   );
 });
 
-// 1x1 PNG of one colour (covers of different colours for FUL-06)
-function png1(r, g, b) {
+// PNG of one colour, 1x1 or w x h (covers of different colours for FUL-06, covers that are not square for LAY-05)
+function png1(r, g, b, w = 1, h = 1) {
   const zlib = require("zlib");
   const crc = (buf) => {
     let c = ~0;
@@ -4185,11 +4185,15 @@ function png1(r, g, b) {
     c.writeUInt32BE(crc(td));
     return Buffer.concat([len, td, c]);
   };
-  const ihdr = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const row = [0, ...Array(w).fill([r, g, b]).flat()];
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", ihdr),
-    chunk("IDAT", zlib.deflateSync(Buffer.from([0, r, g, b]))),
+    chunk("IDAT", zlib.deflateSync(Buffer.from(Array(h).fill(row).flat()))),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -5927,20 +5931,60 @@ test(
   { ...R, connect: false },
 );
 
-// Covers that are not square are shown whole in their square frame (the player keeps the aspect ratio when scaling)
+// Covers that are not square: grid and footer show them whole in their square frame; album popup and full screen
+// without the frame, the cover itself (bounding box: the square) carries its look (no bands beside it)
 test(
-  "LAY-05 covers shown whole: grid, popup, footer and full screen",
+  "LAY-05 covers that are not square: whole in grid and footer, popup and full screen without bands",
   async (t) => {
-    await t.page.waitForFunction(() => document.querySelector("#grid .item .cov img"));
-    await openAlbumBy(t, 'x.key.startsWith("LocalMusic")');
-    const fit = await t.page.evaluate(() =>
-      ["#grid .item .cov img", "#dimg", "#cov", "#fimg"].map(
-        (s) => getComputedStyle(document.querySelector(s)).objectFit,
-      ),
+    // the cover as drawn: its box, the box of its frame, the frame's and the cover's look
+    const look = (sel) =>
+      t.page.$eval(sel, (i) => {
+        const f = i.parentElement,
+          r = i.getBoundingClientRect(),
+          b = f.getBoundingClientRect(),
+          cs = getComputedStyle(i),
+          fs = getComputedStyle(f);
+        return {
+          ratio: Math.round((r.width / r.height) * 10) / 10,
+          fills: Math.round(r.width) === Math.round(b.width) || Math.round(r.height) === Math.round(b.height),
+          inside: r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1,
+          frame: fs.backgroundColor === "rgba(0, 0, 0, 0)" && fs.boxShadow === "none" ? "none" : "shown",
+          shadow: cs.boxShadow !== "none",
+          fit: cs.objectFit,
+        };
+      });
+    const loaded = (sel) =>
+      t.page.waitForFunction((s) => document.querySelector(s)?.naturalWidth > 0, sel, { timeout: 10000 });
+    await loaded("#grid .item .cov img");
+    await loaded("#cov");
+    const grid = await look("#grid .item .cov img"),
+      foot = await look("#cov");
+    eq([grid.ratio, grid.fit, grid.frame], [1, "contain", "shown"], "grid: square frame, the cover whole in it");
+    eq([foot.ratio, foot.fit, foot.frame], [1, "contain", "shown"], "footer: square frame, the cover whole in it");
+    // full screen: a wide cover (2:1)
+    await t.page.click("#cvb");
+    await loaded("#fimg");
+    eq(
+      await look("#fimg"),
+      { ratio: 2, fills: true, inside: true, frame: "none", shadow: true, fit: "contain" },
+      "full screen: wide cover without frame, with its own shadow",
     );
-    eq(fit, ["contain", "contain", "contain", "contain"], "object-fit of grid, popup, footer and full-screen cover");
+    await t.page.keyboard.press("Escape");
+    // album popup: a tall cover (1:2)
+    t.player.state.overrides.unshift({
+      match: /^\/Artwork\?.*[?&]width=3000&/,
+      type: "image/png",
+      body: png1(30, 60, 200, 1, 2),
+    });
+    await openAlbumBy(t, 'x.key.startsWith("LocalMusic")');
+    await t.page.waitForFunction(() => document.querySelector("#dimg").naturalHeight === 2, null, { timeout: 10000 });
+    eq(
+      await look("#dimg"),
+      { ratio: 0.5, fills: true, inside: true, frame: "none", shadow: true, fit: "contain" },
+      "popup: tall cover without frame, with its own shadow",
+    );
   },
-  { ...R, needs: ["library"] },
+  { needs: ["library"], overrides: [{ match: /^\/Artwork/, type: "image/png", body: png1(200, 30, 30, 2, 1) }] },
 );
 
 // ---------- 4.18 Regression & session (REG) ----------

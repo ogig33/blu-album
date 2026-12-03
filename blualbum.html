@@ -946,6 +946,47 @@ button.cov {
 #full .fcov img:not([src]) {
   visibility: hidden;
 }
+/* Album popup and full screen: the square is only the bounding box of the cover. Once loaded (img.fit, .tall for a
+   portrait cover; set on load) the cover carries the frame's radius and shadow itself, so a cover that is not square
+   shows no bands; in the popup it sits on the text below, in the full screen next to the text */
+#dcov,
+#full .fcov {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+#full .fcov {
+  align-items: center;
+  justify-content: flex-end;
+}
+#dcov:has(> img.fit[src]),
+#full .fcov:has(> img.fit[src]) {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+#dimg.fit[src],
+#fimg.fit[src] {
+  height: auto;
+  border-radius: inherit;
+  box-shadow: var(--sh2);
+}
+#fimg.fit[src] {
+  box-shadow: var(--sh3);
+}
+#dimg.fit.tall[src],
+#fimg.fit.tall[src] {
+  width: auto;
+  height: 100%;
+}
+/* The focus ring of the popup's cover around the cover, not around its bounding box */
+#dcov:focus-visible:has(> img.fit[src]) {
+  outline: none;
+}
+#dcov:focus-visible > img.fit[src] {
+  outline: 2px solid var(--acct);
+  outline-offset: -2px;
+}
 #full .ftx {
   min-width: 0;
 }
@@ -976,7 +1017,10 @@ button.cov {
     text-align: center;
     --amb-at: 50% 30%;
   }
+  /* cover above the text: on the text, centred */
   #full .fcov {
+    align-items: flex-end;
+    justify-content: center;
     justify-self: center;
     width: min(100%, 52dvh);
   }
@@ -2318,6 +2362,12 @@ async function showImg(img, url, signal) {
     e.src = o;
   });
   return !!blob;
+}
+// Cover of the album popup and the full screen: loaded (ok), it carries the look of its frame itself (.fit, .tall for
+// a portrait cover; CSS of #dcov / .fcov); without an image the frame shows again.
+function fitCover(img, ok) {
+  img.classList.toggle("fit", ok);
+  img.classList.toggle("tall", ok && img.naturalHeight > img.naturalWidth);
 }
 
 /* ---------- State ---------- */
@@ -4749,10 +4799,12 @@ $("#dlg").onclick = (e) => {
 // Cover of the album popup: once loaded, it gives the popup its colour, and a click or Enter / Space shows it in
 // full screen.
 $("#dimg").addEventListener("load", () => {
+  fitCover($("#dimg"), true);
   zoomable(true);
   ambient($("#dimg"), $("#dlg"));
 });
 $("#dimg").addEventListener("error", () => {
+  fitCover($("#dimg"), false);
   zoomable(false);
   $("#dlg").style.removeProperty("--amb");
 });
@@ -4830,9 +4882,15 @@ document.addEventListener("mousemove", () => {
 });
 // A click anywhere on the full-screen view closes it.
 $("#full").onclick = () => showFull(false);
-// Background of the full-screen view follows the cover.
-$("#fimg").addEventListener("load", (e) => ambient(e.target));
-$("#fimg").addEventListener("error", () => ambient(null));
+// Background of the full-screen view follows the cover; the cover carries the look of its frame (fitCover()).
+$("#fimg").addEventListener("load", (e) => {
+  fitCover(e.target, true);
+  ambient(e.target);
+});
+$("#fimg").addEventListener("error", (e) => {
+  fitCover(e.target, false);
+  ambient(null);
+});
 // Restore the pinned queue panel.
 if (store.get("qpin") === "1") qpanel(true);
 // Restore the last IP and open the settings panel so the user can connect.
