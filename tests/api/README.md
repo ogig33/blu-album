@@ -8,7 +8,7 @@ Every test: [`test-cases.md`](test-cases.md). Test levels, environments and rule
 
 | File | IDs | Purpose | Needed for | Effect on the player |
 |---|---|---|---|---|
-| `read.test.js` (about 5 minutes; E50 and E51 read every album: about 35 s and 3 minutes for 2000 albums) | A | Read requests of the app (contract) | Fixtures of the UI tests; every firmware update | None |
+| `read.test.js` (about 6 minutes; E50 and E51 read every album: about 35 s and 4 minutes for 2000 albums) | A | Read requests of the app (contract) | Fixtures of the UI tests; every firmware update | None |
 | | E | API behaviour the app relies on (variants, workarounds, player bugs) | Every firmware update | None |
 | | V | Read endpoints of the API reference | The column "Verified" of the reference | None |
 | `write.test.js` (about 70 s) | C | Commands of the app (contract) | Every firmware update | Playback is interrupted; everything is restored and checked |
