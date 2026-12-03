@@ -287,6 +287,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | QUE-18 | Click or drag | Pointer moved less than 6 px; a drag that ends at the same place | Short movement: a click (`/Play?id=`); same place: no `/Move`, no `/Play` | write | – |
 | QUE-19 | Reorder with the keyboard | Focus entry 1, Alt+↑, Alt+↓ | First entry: Alt+↑ sends nothing; Alt+↓ `/Move?new=1&old=0`, rows reordered, focus stays on the entry | write | local |
 | QUE-20 | Move not successful | Mock answers `/Move` with HTTP 500 | Popup "The player command did not succeed" with the `/Move` request; queue read again in the player's order | – | – |
+| QUE-21 | Long title and album | Mock queue whose first entry has a title and an album longer than the panel; hover the row, leave it; again with reduced motion | Title and "artist – album" one line each, cut lines fade out (`.cut`), short lines not cut; hover (after 300 ms) scrolls both cut lines, leaving stops it; reduced motion: no scrolling, full text as tooltip | – | – |
 
 ### 4.12 Playlists (PLS)
 

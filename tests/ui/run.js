@@ -2403,7 +2403,7 @@ test(
     await t.openQueue();
     const qa = (await links("#qlist li:first-child .qt .al")).join(", ");
     ok(qa, "queue: artist link");
-    ok((await t.page.textContent("#qlist li:first-child .qt span")).startsWith(qa + " – "), "queue: artist – album");
+    ok((await t.page.textContent("#qlist li:first-child .qt > span")).startsWith(qa + " – "), "queue: artist – album");
     await searches("#qlist li:first-child .qt .al", "queue");
     eq(t.cmds(/^\/Move/), [], "queue: no move");
     // Player bar: line 2 "by artist from album", the artist (title2 = artist) as link
@@ -4750,6 +4750,86 @@ test(
   { overrides: [{ match: /^\/Move\?/, status: 500 }] },
 );
 
+test(
+  "QUE-21 long title and album: one line each, fade out, scroll while hovering",
+  async (t) => {
+    await t.openQueue();
+    // Title and "artist – album" of a row: line height, cut (fades out), running animations, tooltip
+    const lines = (n) =>
+      t.page.$$eval(`#qlist li:nth-child(${n}) .qt > *`, (x) =>
+        x.map((e) => ({
+          lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)),
+          cut: e.classList.contains("cut"),
+          running: e.getAnimations({ subtree: true }).length,
+          title: e.title,
+        })),
+      );
+    // The ResizeObserver marks cut lines after the next layout: wait for it (slow runners)
+    await t.page
+      .waitForFunction(() => document.querySelectorAll("#qlist li:first-child .cut").length === 2, null, {
+        timeout: 3000,
+      })
+      .catch(() => {});
+    let l = await lines(1);
+    eq(
+      l.map((x) => [x.lines, x.cut, x.running]),
+      [
+        [1, true, 0],
+        [1, true, 0],
+      ],
+      "one line each, both cut, no scrolling without hover",
+    );
+    // the row whose longer line (title or "artist – album") is the shortest of the queue
+    const s =
+      (await t.page.$$eval("#qlist li", (x) => {
+        const len = (e) => Math.max(...[...e.querySelectorAll(".qt > *")].map((y) => y.textContent.length));
+        return x.reduce((m, e, k) => (len(e) < len(x[m]) ? k : m), 0);
+      })) + 1;
+    eq(
+      (await lines(s)).map((x) => x.cut),
+      [false, false],
+      "short texts not cut",
+    );
+    await t.page.hover("#qlist li:first-child");
+    await t.settle(600);
+    eq(
+      (await lines(1)).map((x) => x.running),
+      [1, 1],
+      "hover scrolls title and album",
+    );
+    await t.page.mouse.move(1, 1);
+    await t.settle(100);
+    eq(
+      (await lines(1)).map((x) => x.running),
+      [0, 0],
+      "scrolling stops after hover",
+    );
+    await t.page.emulateMedia({ reducedMotion: "reduce" });
+    await t.page.hover("#qlist li:first-child");
+    await t.settle(600);
+    l = await lines(1);
+    eq(
+      l.map((x) => [x.running, x.title]),
+      [
+        [0, LONG_T],
+        [0, "Issa Bagayogo – " + LONG_A],
+      ],
+      "reduced motion: no scrolling, full text as tooltip",
+    );
+    await t.page.emulateMedia({ reducedMotion: "no-preference" });
+  },
+  {
+    mouse: true,
+    overrides: [
+      {
+        match: /^\/Playlist\?/,
+        edit: (x) =>
+          x.replace(/<alb>[^<]*<\/alb>\s*<title>[^<]*<\/title>/, `<alb>${LONG_A}</alb><title>${LONG_T}</title>`),
+      },
+    ],
+  },
+);
+
 // ---------- 4.12 Playlists (PLS) ----------
 test(
   'PLS-01 Playlists chip: random playlist tile, groups BluOS / library, tiles with cover, name and "Playlist", list read again',
@@ -5809,7 +5889,7 @@ const contrastOf = (page, sel) =>
   });
 
 // LAY-01: titles, grey text on the page and in the queue panel, text on the accent (selected chip)
-const LAY_TEXTS = ["#nt1", "#qlist li b", "#qlist li .qt span", "#qcount", "#msg", "#az [aria-pressed=true]"];
+const LAY_TEXTS = ["#nt1", "#qlist li b", "#qlist li .qt > span", "#qcount", "#msg", "#az [aria-pressed=true]"];
 
 test(
   "LAY-01 popup, queue and footer: readable titles, no horizontal scrolling",

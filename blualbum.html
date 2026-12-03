@@ -412,14 +412,14 @@ li.cur .qn {
   flex: 1;
   min-width: 0;
 }
-.qt b,
-.qt span {
+/* Title and "artist – album": one line each; a cut text fades out and scrolls while the row is hovered (fitLines()) */
+.qt > b,
+.qt > span {
   display: block;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.qt span {
+.qt > span {
   color: var(--dim);
   font-size: var(--fs-s);
 }
@@ -1430,7 +1430,8 @@ nav .gap {
   white-space: nowrap;
   overflow: hidden;
 }
-.card .cut {
+.card .cut,
+.qt .cut {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
@@ -2412,8 +2413,8 @@ let dragging = false, vWant = 0, vTimer = 0, vLast = 0;
 // pollAt: start time (ms) of the latest request, tickAt: time of the latest tick (see watchPoll()).
 let pollId = 0, pollCtl = null, pollAt = 0, tickAt = Date.now();
 // Queue panel: open (pinned), playlist id (pid), current song index, request counter,
-// qDragEnd: time (ms) a drag in the queue ended (the click that follows a drag is ignored).
-let qOpen = false, qPid = "", qSong = "", qSeq = 0, qDragEnd = 0;
+// qDragEnd: time (ms) a drag in the queue ended (the click that follows a drag is ignored), qCutObs: marks cut lines.
+let qOpen = false, qPid = "", qSong = "", qSeq = 0, qDragEnd = 0, qCutObs = null;
 // Album popup: only the newest opened album may fill the popup, none after it was closed. popCache: album key -> [track list
 // (/Browse), songs (/library/v1/Songs)] of the last POP_CACHE albums opened (Map in the order of use).
 let dlgSeq = 0, popCache = new Map();
@@ -3186,8 +3187,15 @@ function searchArtist(name) {
 /* ---------- Album grid ---------- */
 // The rows of album tiles near the screen, their covers, the random album tile.
 
-// Title and artist of a tile stay on one line. A cut line fades out (CSS .cut, kept up to date by
-// cutObs) and scrolls to its end while the tile is hovered or has the keyboard focus for 300 ms:
+// Lines of text that stay on one line (title and artist of a tile, title and "artist – album" of a queue row): the
+// text (or links) in a .mq span; a cut line is marked .cut (fades out) by the ResizeObserver of cutObserver().
+const cutObserver = () => new ResizeObserver((e) => e.forEach(({ target: x }) => x.classList.toggle("cut", x.scrollWidth > x.clientWidth)));
+function mqLine(obs, tag, ...content) {
+  const e = el(tag, {}, el("span", { className: "mq" }, ...content));
+  obs.observe(e);
+  return e;
+}
+// A cut line of `item` scrolls to its end while the item is hovered or has the keyboard focus for 300 ms:
 // hold 1 s, 30 px/s, hold 1 s, repeat. With reduced motion the full text is the tooltip instead.
 function fitLines(item) {
   let timer = 0;
@@ -3224,7 +3232,7 @@ function fitLines(item) {
 function render(list, noRandom, years = false) {
   resetGrid();
   coverPx = gridCoverPx();
-  cutObs = new ResizeObserver((e) => e.forEach(({ target: x }) => x.classList.toggle("cut", x.scrollWidth > x.clientWidth)));
+  cutObs = cutObserver();
   // Covers are loaded when they come near the visible area (showImg() fetches, so <img loading="lazy"> does not apply);
   // one that leaves it before it is loaded is not asked for or aborted (pumpCovers())
   coverObs = new IntersectionObserver((e) => e.forEach((x) => coverNear(x.target, x.isIntersecting)), { rootMargin: "800px 0px" });
@@ -3436,11 +3444,7 @@ function albumTile(a, year) {
     buttons.push(fh);
   }
   // Title and artist: one line each, text (or the artist links) in a .mq span that fitLines() scrolls
-  const line = (tag, ...content) => {
-    const e = el(tag, {}, el("span", { className: "mq" }, ...content));
-    cutObs.observe(e);
-    return e;
-  };
+  const line = (tag, ...content) => mqLine(cutObs, tag, ...content);
   let ab;
   // Year in front of the artist (year: album artist and year sort orders, see tileYears()), in the line's grey
   const pre = year && a.y ? [a.y + " · "] : [];
@@ -3862,13 +3866,17 @@ async function loadQueue() {
     } while (start < total && start < 2e3);
     if (seq !== qSeq) return;
     ol.innerHTML = "";
+    qCutObs?.disconnect();
+    qCutObs = cutObserver();
     songs.forEach((sg) => {
       const id = attr(sg, "id"), title = textOf(sg, "title"), art = textOf(sg, "art"), alb = textOf(sg, "alb"), li = el("li");
       li.dataset.id = id;
       // Position from the row, not from this answer: a move renumbers the rows before the queue is reloaded
       const it = el("button", { className: "it", "aria-label": "Play " + title, onclick: () => Date.now() - qDragEnd > 300 && xml("/Play?id=" + li.dataset.id) });
       li.append(it, el("span", { className: "qn" }, String(+id + 1)),
-        el("div", { className: "qt" }, el("b", {}, title), el("span", {}, ...(art ? artistLinks(art, "al", true) : []), art && alb ? " \u2013 " : "", alb)));
+        el("div", { className: "qt" }, mqLine(qCutObs, "b", title), mqLine(qCutObs, "span", ...(art ? artistLinks(art, "al", true) : []), art && alb ? " \u2013 " : "", alb)));
+      // A cut title or "artist \u2013 album" scrolls while the row is hovered or focused
+      fitLines(li);
       // Track length (<time> is in seconds; not every source provides it)
       const secs = +textOf(sg, "time");
       if (secs > 0) li.append(el("span", { className: "qd" }, fmtTime(secs)));
