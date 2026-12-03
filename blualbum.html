@@ -2138,7 +2138,7 @@ const POLL_LIMIT = 115e3, WAKE_GAP = 10e3;
 const NO_REPLY_MSG = "The player did not answer. Please check the IP address and that the player is switched on and in the same network.";
 // Keys of the views (activeKey) and of their albums in the cache; a genre view uses the genre name.
 // lib: every album of the enabled sources with year and album artist (cache only: decade chips, album artist search).
-const VIEW = { all: "__all", new: "__new", fav: "__fav", pl: "__pl", lib: "__lib", quality: (q) => "__q:" + q, decade: (d) => "__d:" + d, artist: (name) => "artist:" + name };
+const VIEW = { all: "__all", new: "__new", fav: "__fav", pl: "__pl", lib: "__lib", quality: (q) => "__q:" + q, decade: (d) => "__d:" + d };
 // Quality chips: filter values of the library ("Filter by quality" in /Services).
 const QUALITIES = [["hr", "HD", "High resolution albums"], ["cd", "CD", "CD quality albums"], ["mqa", "MQA", "MQA albums"]];
 // Sort orders of the album views (select in the status line, stored): value, label. Random is the default.
@@ -2991,8 +2991,8 @@ function sortAlbums(list, by) {
   return l.sort((x, y) => cmp(x, y) || title(x, y));
 }
 // Shows the albums of the album view in the sort order (Random mixes them anew on every call), with its status line.
-// The album artist and year orders need the year of every album (sort order, tiles): the lists of All, Favourites and an
-// artist have none, it is taken from every album of the enabled sources (libAllAlbums(): 1 request per source, cached;
+// The album artist and year orders need the year of every album (sort order, tiles): the lists of All and Favourites
+// have none, it is taken from every album of the enabled sources (libAllAlbums(): 1 request per source, cached;
 // shared with the decade chips and the album artist search). Meanwhile the grid is empty.
 function sortView() {
   const key = activeKey, mine = ctx(), seq = ++sortSeq, list = viewList, sorted = viewSort === "sort";
@@ -3113,63 +3113,19 @@ async function loadDecade(dec, btn) {
     viewFailed(key, mine, e);
   }
 }
-// Albums of an artist on one source: the artist's browse menu (key <svc>:MG/LocalMusic-Artist?artist=…)
-// links to all albums of the artist, with the player's play URLs and context menus (2 requests).
-// This list does not mark favourites (API test E17), so for the library the player's favourites are read
-// in parallel (1 request) and the context menu of each favourite is read with &isFavourite=1, which
-// gives the player's URL for removing it (1 request per favourite of the artist).
-async function artistAlbums(x, name, report) {
-  const favP = x.svc === SVC_LIBRARY ? libAlbums(x.svc, "category=FAVOURITES", 5000).catch(() => []) : null;
-  const menu = items(await browse(x.svc + ":MG/LocalMusic-Artist?artist=" + formEnc(name)));
-  const link = menu.find((i) => attr(i, "type") === "link" && /:Album\//.test(attr(i, "browseKey")));
-  const albums = link ? await fetchAlbums(attr(link, "browseKey")) : [];
-  if (!favP || !albums.length) return albums;
-  const favs = new Set((await favP).map((f) => f.t + "\n" + f.a));
-  await Promise.all(albums.filter((a) => a.cm && favs.has(a.t + "\n" + a.a) && !/[?&]isFavourite=1/.test(a.cm)).map(async (a) => {
-    const cm = a.cm;
-    a.cm += "&isFavourite=1";
-    if (!await refreshFav(a, report)) a.cm = cm;
-  }));
-  return albums;
-}
-// Clicking an artist name: shows all albums of that artist from every enabled source (session cache).
-async function showArtist(name) {
-  if ($("#dlg").open) $("#dlg").close();
-  const key = VIEW.artist(name), mine = ctx();
-  selectView(key, null);
-  scrollTo(0, 0);
-  let favFailed = null; // an unreadable favourite state is reported with the view
-  try {
-    if (!cache[key]) {
-      msg("Loading albums by " + name + " …");
-      const report = (...args) => favFailed = args;
-      const list = joinSources(await Promise.all(srcs.map((x) => artistAlbums(x, name, report))));
-      if (mine !== ctx()) return;
-      cache[key] = list;
-    }
-    viewOut(key, mine, () => {
-      showView(cache[key], nAlb(cache[key].length) + " by " + name);
-      if (favFailed) apiFail(...favFailed);
-    });
-  } catch (e) {
-    viewFailed(key, mine, e);
-  }
-}
 // The artists of an album artist: a comma separates several artists (e.g. "Harold Budd, Brian Eno").
 const artistNames = (s) => s.split(",").map((p) => p.trim()).filter(Boolean);
-// Artist links (album popup; grid tile with several artists): one artist opens its albums (showArtist()),
-// several artists get one link each that searches the artist (searchArtist()), separated by ", ".
-// search: every artist searches (a track artist: track list, queue, player bar; often no album artist).
-function artistLinks(name, cls = "", search = false) {
-  const names = artistNames(name), one = !search && names.length < 2;
-  return (one ? [name] : names).flatMap((n, i) => {
-    const b = el("button", { className: cls, title: one ? "Show albums by " + n : "Search for " + n + " in the artists", onclick: () => one ? showArtist(n) : searchArtist(n) }, n);
+// Artist links (album popup, grid tile with several artists, track lists, queue, player bar): one link per artist
+// that searches the artist (searchArtist()), separated by ", ".
+const artistTitle = (n) => "Search for " + n + " in the artists";
+function artistLinks(name, cls = "") {
+  return artistNames(name).flatMap((n, i) => {
+    const b = el("button", { className: cls, title: artistTitle(n), onclick: () => searchArtist(n) }, n);
     return i ? [", ", b] : [b];
   });
 }
-// Clicking one of several artists or a track artist: the search for the name in the search area Artist only
-// (album and track artists, so it also finds the albums the artist shares with others); Album and Composer are
-// switched off.
+// Clicking an artist: the search for the name in the search area Artist only, like a typed search (album and track
+// artists, grouped; so it also finds the albums the artist shares with others); Album and Composer are switched off.
 // The areas are stored like a click on their chips, but searched only once.
 function searchArtist(name) {
   if ($("#dlg").open) $("#dlg").close();
@@ -3451,7 +3407,7 @@ function albumTile(a, year) {
   if (a.pl) ab = el("div", { className: "card static" }, line("span", "Playlist"));
   // Several artists: one link each in the artist line
   else if (artistNames(a.a).length > 1) ab = el("div", { className: "card static ar" }, line("span", ...pre, ...artistLinks(a.a, "al")));
-  else ab = el("button", { className: "card ar", "aria-label": "Albums by " + a.a, onclick: () => showArtist(a.a) }, line("span", ...pre, a.a));
+  else ab = el("button", { className: "card ar", "aria-label": artistTitle(a.a), onclick: () => searchArtist(a.a) }, line("span", ...pre, a.a));
   const item = tile(
     el("button", { className: "card", "aria-label": a.t + " \u2013 Details", onclick: () => openAlbum(a) }, cov),
     buttons,
@@ -3523,8 +3479,8 @@ const dropFav = (a) => {
   delete a.menu["favourite-add"];
   delete a.menu["favourite-delete"];
 };
-// Fetches the context menu of the album or library playlist again (current state + URL for the opposite action); report: shows a failure.
-async function refreshFav(a, report = apiFail) {
+// Fetches the context menu of the album or library playlist again (current state + URL for the opposite action).
+async function refreshFav(a) {
   if (!a.cm) return false;
   try {
     const m = {};
@@ -3537,7 +3493,7 @@ async function refreshFav(a, report = apiFail) {
     repaintCoverHeart(a);
     return true;
   } catch (e) {
-    report("Reading the favourite state did not succeed", e);
+    apiFail("Reading the favourite state did not succeed", e);
     return false;
   }
 }
@@ -3657,7 +3613,7 @@ const totalSecs = (tracks) => tracks.reduce((t, i) => t + (+attr(i, "duration") 
 function trackItem(i, { num, title, artist = "", album = "" }) {
   const secs = +attr(i, "duration"), url = attr(i, "autoplayURL") || attr(i, "playURL");
   const t = el("span", { className: "tt" }, title);
-  if (artist || album) t.append(el("small", { className: "ta" }, ...(artist ? artistLinks(artist, "al", true) : []), artist && album ? " • " : "", album));
+  if (artist || album) t.append(el("small", { className: "ta" }, ...(artist ? artistLinks(artist, "al") : []), artist && album ? " • " : "", album));
   return el("li", { className: "tr" },
     el("button", { className: "tp", "aria-label": "Play " + title, onclick: () => cmd(url, "Track started") }),
     el("span", { className: "tn" }, num), t, el("i", {}, secs ? fmtTime(secs) : ""));
@@ -3874,7 +3830,7 @@ async function loadQueue() {
       // Position from the row, not from this answer: a move renumbers the rows before the queue is reloaded
       const it = el("button", { className: "it", "aria-label": "Play " + title, onclick: () => Date.now() - qDragEnd > 300 && xml("/Play?id=" + li.dataset.id) });
       li.append(it, el("span", { className: "qn" }, String(+id + 1)),
-        el("div", { className: "qt" }, mqLine(qCutObs, "b", title), mqLine(qCutObs, "span", ...(art ? artistLinks(art, "al", true) : []), art && alb ? " \u2013 " : "", alb)));
+        el("div", { className: "qt" }, mqLine(qCutObs, "b", title), mqLine(qCutObs, "span", ...(art ? artistLinks(art, "al") : []), art && alb ? " \u2013 " : "", alb)));
       // A cut title or "artist \u2013 album" scrolls while the row is hovered or focused
       fitLines(li);
       // Track length (<time> is in seconds; not every source provides it)
@@ -4147,7 +4103,7 @@ function showNow(d) {
     nt2.dataset.k = nk;
     const isArtist = t2 === g("artist"), named = isArtist && t3 === g("album");
     const cn = (w) => named ? w : "", nv = (...c) => el("span", { className: "nv" }, ...c);
-    const by = t2 ? [cn("by "), nv(...(isArtist ? artistLinks(t2, "al", true) : [t2]))] : [];
+    const by = t2 ? [cn("by "), nv(...(isArtist ? artistLinks(t2, "al") : [t2]))] : [];
     const from = t3 ? [t2 ? named ? cn(" from ") : " \u2013 " : cn("from "), nv(t3)] : [];
     nt2.replaceChildren(...by, ...from);
     $("#ft2").replaceChildren(...(t2 ? [cn("by "), nv(t2)] : []));

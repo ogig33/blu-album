@@ -1,4 +1,4 @@
-// 1 Read (safe): 30 requests in this order.
+// 1 Read (safe): 33 requests in this order.
 
 const { request, env, vars, http, save, dec, attr, expect } = require("../lib/player");
 
@@ -179,7 +179,7 @@ request("E13 USB - albums of the artist", {
 request("E17 Albums of a favourite's artist", {
   url: `http://${env.host}:11000/`,
   async pre(req) {
-    // The app's artist view (E10 / E11) for the artist of the first favourite (A12).
+    // The albums of the artist menu (E10 / E11) for the artist of the first favourite (A12).
     // Verified 2026-11-15: the artist list does NOT mark favourites – no isFavourite, no
     // &isFavourite=1 in the contextMenuKey, and the context menu offers favourite-add.
     // The tests check this known behaviour, so a firmware that changes it shows up here.
@@ -2133,7 +2133,7 @@ request("E50 Tags of the library songs", {
       });
     });
     const tags = { ...REQUIRED, genre: "genre" };
-    const report = { albums: albums.length, songs: 0, required: {}, optional: {}, duplicateTracks: [] };
+    const report = { albums: albums.length, songs: 0, required: {}, optional: {}, duplicateTracks: [], trackGaps: [] };
     for (const t of Object.keys(tags)) report.required[t] = { songs: 0, albums: [] };
     for (const t of Object.keys(OPTIONAL)) report.optional[t] = { songs: 0, albums: 0 };
     for (const a of albums) {
@@ -2157,6 +2157,19 @@ request("E50 Tags of the library songs", {
       for (const [k, titles] of Object.entries(seen))
         if (titles.length > 1)
           report.duplicateTracks.push(a.album + " / " + a.artist + ": " + k + ": " + titles.join(" | "));
+      // The track numbers of each disc run from 1 to the highest without a gap (songs without a disc number: one disc)
+      const discs = {};
+      for (const s of a.songs.filter((x) => x.track)) (discs[s.disc] = discs[s.disc] || []).push(s.track);
+      for (const [disc, tracks] of Object.entries(discs)) {
+        const where = a.album + " / " + a.artist + ": " + (disc ? "disc " + disc : "no disc");
+        const bad = tracks.filter((t) => !/^\d+$/.test(t));
+        if (bad.length) report.trackGaps.push(where + ": no number: " + bad.join(", "));
+        const nums = new Set(tracks.filter((t) => /^\d+$/.test(t)).map(Number));
+        const max = Math.max(0, ...nums);
+        const gaps = [];
+        for (let n = 1; n <= max; n++) if (!nums.has(n)) gaps.push(n);
+        if (gaps.length) report.trackGaps.push(where + ": missing " + gaps.join(", ") + " (up to " + max + ")");
+      }
     }
     // Behaviour of the answers, checked where the library has such albums
     const noTrack = albums.find((a) => a.songs.some((s) => s.missing.includes("track")));
@@ -2210,6 +2223,8 @@ request("E50 Tags of the library songs", {
       console.log("optional " + t + ": " + x.songs + " songs in " + x.albums + " albums");
     console.log("same track number twice on a disc: " + r.report.duplicateTracks.length);
     r.report.duplicateTracks.forEach((d) => console.log("  " + d));
+    console.log("gaps in the track numbers of a disc: " + r.report.trackGaps.length);
+    r.report.trackGaps.forEach((d) => console.log("  " + d));
     r.foreign.forEach((a) =>
       console.log(
         "songs of another album in " + a.album + " / " + a.artist + ": " + a.songs.map((s) => s.title).join(", "),
@@ -2353,5 +2368,89 @@ request("E51 Albums without a cover or with a cover over 600 KB", {
       expect(String(res.body || "")).to.match(/<artwork>none found<\/artwork>/);
     });
     test("every album of the library answers an image", () => expect(r.noImage).to.deep.equal([]));
+  },
+});
+
+request("E52 Albums of a track artist: a sampler carries the track artist", {
+  url: `http://${env.host}:11000/Browse`,
+  async pre(req) {
+    // The sampler of E29 in the albums of one of its track artists (artist menu -> link "Albums"): does its key name
+    // the album artist ("Various") or the track artist, and which tracks does that key list? Read only.
+    const H = "http://" + env.host + ":11000";
+    const get = async (p) =>
+      String(
+        (
+          await http.get(H + p, {
+            responseType: "text",
+            transformResponse: (x) => x,
+            headers: { "Accept-Language": "en" },
+          })
+        ).data || "",
+      );
+    const form = (v) =>
+      encodeURIComponent(v)
+        .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+        .replace(/%20/g, "+");
+    const album = vars.eVarAlbum;
+    if (!album) {
+      req.skip();
+      return;
+    }
+    // A track artist of the sampler: a single name (no comma), not the album artist
+    const songs = await get("/library/v1/Songs?service=LocalMusic&album=" + form(album) + "&artist=Various");
+    const artist = [...songs.matchAll(/<art>([^<]+)<\/art>/g)]
+      .map((m) => dec(m[1]))
+      .find((a) => a !== "Various" && !a.includes(","));
+    if (!artist) {
+      req.skip();
+      return;
+    }
+    const menu = await get(
+      "/Browse?key=" + encodeURIComponent("LocalMusic:MG/LocalMusic-Artist?artist=" + form(artist)),
+    );
+    const link = (menu.match(/<item\b[^>]*>/g) || []).find((t) => /:Album\//.test(attr(t, "browseKey")));
+    if (!link) {
+      req.skip();
+      return;
+    }
+    // Tracks of the sampler by its key from the albums list of the search / All (album artist "Various")
+    const tracks = (x) => (x.match(/<item\b[^>]*type="track"/g) || []).length;
+    const full = await get(
+      "/Browse?key=" + encodeURIComponent("LocalMusic:MG/LocalMusic-Album?album=" + form(album) + "&artist=Various"),
+    );
+    vars.e52 = JSON.stringify({ album, artist, fullTracks: tracks(full) });
+    req.url = H + "/Browse?key=" + encodeURIComponent(attr(link, "browseKey"));
+  },
+  async post(req, res) {
+    const r = JSON.parse(vars.e52);
+    save("explore-52-track-artist-albums.xml", String(res.body || ""));
+    console.log(r.album + " / " + r.artist + ": " + r.fullTracks + " tracks with the album artist");
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e52);
+    const body = String(res.body || "");
+    const item = (body.match(/<item\b[^>]*type="album"[^>]*>/g) || []).find((t) => attr(t, "text") === r.album);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("list contains the sampler", () => expect(item).to.be.a("string"));
+    test("known: the sampler carries the track artist (text2, keys, play URL), not the album artist", () => {
+      expect(attr(item, "text2")).to.equal(r.artist);
+      for (const k of ["browseKey", "contextMenuKey", "playURL"]) expect(attr(item, k)).to.include("artist=");
+      expect(attr(item, "playURL")).to.not.include("artist=Various");
+    });
+    test("known: its track list has only the tracks of the track artist", async () => {
+      const H = "http://" + env.host + ":11000";
+      const list = String(
+        (
+          await http.get(H + "/Browse?key=" + encodeURIComponent(attr(item, "browseKey")), {
+            responseType: "text",
+            transformResponse: (x) => x,
+            headers: { "Accept-Language": "en" },
+          })
+        ).data || "",
+      );
+      const n = (list.match(/<item\b[^>]*type="track"/g) || []).length;
+      expect(n).to.be.above(0);
+      expect(n).to.be.below(r.fullTracks);
+    });
   },
 });

@@ -20,7 +20,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | CHP | 4.3 Chips & views | Chip row, All, Favourites, New, quality, genres, caching, outdated results, sort order, library changes | 22 | 14 | 9 |
 | GRD | 4.4 Album grid | Tiles, rows near the screen, random album tile, hover buttons, status line, loading the covers | 16 | 10 | 3 |
 | FAV | 4.5 Favourites | Heart on the cover, toggling via the player, no local favourites | 6 | 5 | 2 |
-| ART | 4.6 Artist view | Albums of an artist across sources, favourite state, cache, artist links (several artists, track artists) | 5 | 4 | 1 |
+| ART | 4.6 Artist links | Album artist and track artist links search the artist like a typed search (several artists, track artists) | 2 | 1 | 1 |
 | POP | 4.7 Album popup | Details, technical data, track list, playing a track, closing, cover in full screen | 22 | 11 | 4 |
 | SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
 | FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 21 | 11 | 4 |
@@ -33,7 +33,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo, covers that are not square | 5 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
-| | | **Total** | **203** | **131** | **49** |
+| | | **Total** | **200** | **128** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -72,8 +72,6 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | TD-VER | `/GitVersion`, `/Version` (mock: `VERSIONS`) | BluOS and API version |
 | TD-ALB-LIB | TD-ALL | The first album of TD-ALL |
 | TD-ALB-USB | TD-NEW | The first USB album of TD-NEW |
-| TD-ART | TD-FAV + artist menus | The artist of the first favourite that has albums (artist menu → albums link on every source); expected albums = that list |
-| TD-FAV-ART | TD-FAV ∩ albums of TD-ART | The favourites among the albums of TD-ART |
 | TD-STATS | Statistics lists of every source | Albums (section counts), Artists / Songs / Composers (counted like the app), Genres, Playlists |
 | TD-TERM | Album titles of TD-ALL / TD-FAV | Search term: the first word of 3 or more letters in an album title (so the real player finds a few albums, not the whole library) |
 | TD-SETVAL | — | Values the test sets itself: name entered in the question popup for saving the queue (`__blualbum_test_list__`), search terms of SRH-03 (length below / at `SEARCH_MIN`), a GitHub release tag higher than `APP.version`, a second track artist, error answers and delays of the mock |
@@ -132,7 +130,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | CHP-16 | Decade chips switched on | Switch "Decade chips" on | One request per source with album sections (`/library/v1/Albums?service=<svc>&section=all&length=1&sort=decade`), no `/ui` request; chips of TD-DEC behind a separator after the quality chips, tooltip "Albums from the 1980s"; no album request yet; switched off → hidden; stored, built again after reload + connect | read | – |
 | CHP-17 | Decade | Decade chips on, click the first decade of TD-DEC, then the last | One request per source with album sections (`section=all`, no filter); tiles = TD-YEARS of that decade; status "N albums from the 1980s"; second decade sends no request | read | local |
 | CHP-18 | Outdated genre failure | Delayed HTTP 500 for a genre; meanwhile click New, or open the sources again and click the genre again | Current view and status line stay; no error popup | – | – |
-| CHP-19 | Outdated failure of All or an artist | Delayed HTTP 500 for All (sections, albums) or the favourite state of an artist; meanwhile click New. All failing while selected | New stays, no error popup. Selected All: the error stays in the status line | – | – |
+| CHP-19 | Outdated failure of All | Delayed HTTP 500 for All (sections, albums); meanwhile click New. All failing while selected | New stays, no error popup. Selected All: the error stays in the status line | – | – |
 | CHP-20 | Outdated source selection | Delayed failure of Favourites or delayed answer of CD; meanwhile open the sources again | No error over the new selection; old list not in its cache | – | local |
 | CHP-21 | Sort order of the album views | App defaults; default view Favourites; choose every sort order; All with "Year, newest first" and "Year, oldest first"; New; search and clear; Playlists; reload + connect | Select at the right of the status line, options of `SORTS`, default "Random" (every album of the view); album title A–Z / Z–A, album artist A–Z / Z–A (an artist's albums by year), year newest / oldest first (albums without a year last), equal values by album title; status line unchanged; stored (`sort`). Album artist and year orders: the tiles show "<year> · <artist>" (without a year only the artist), other orders only the artist; years of Favourites and All from `/library/v1/Albums?service=<svc>&section=all` (1 request per source, once), years = TD-YEARS. New: newest first, select disabled with "Newest added". Hidden in the search results and in Playlists, shown again after clearing the search; after reload + connect the stored order | read | – |
 | CHP-22 | Library changed | CD and Favourites; another client changes a favourite (`mid` of `/Status` raised); CD again, own heart, New; rescan: `indexing` > 0 with the old `mid`, then 0 with a new one; window focused | Session caches dropped (CD not cached); genre chips and playlists read again; tiles and pressed chip unchanged. Own heart: caches kept. Rescan: caches kept while indexing, dropped with the new `mid`. No request `/library/v1/Albums?service=LocalMusic&section=all&length=1` | – | – |
@@ -169,15 +167,12 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | FAV-05 | Failed toggle | Mock answers HTTP 500 for `/DeleteFavourite` | Popup "The player command did not succeed" with the `/DeleteFavourite` request; heart unchanged | – | – |
 | FAV-06 | No local favourites | After FAV-02 / FAV-03 | No `fav:` key in localStorage | write | – |
 
-### 4.6 Artist view (ART)
+### 4.6 Artist links (ART)
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| ART-01 | Albums of an artist | Favourites view, click the artist of TD-ART | Status "N albums by <artist>"; tiles = albums of TD-ART from every source; per source: artist menu + albums link (2 `/Browse`); the All list is not loaded; play and add URLs from the player | read | local |
-| ART-02 | Favourite state in the artist view | Same as ART-01 | Favourites of the library asked once; context menu read only for TD-FAV-ART (`&isFavourite=1`); those hearts filled, the others empty; remove URL from the player | read | – |
-| ART-03 | Artist view from the popup | Open an album popup, click the artist link | Popup closes, artist view as ART-01, page scrolled to the top | read | – |
-| ART-04 | Artist view is cached | Artist, another chip, same artist again | No `/Browse` request the second time | read | – |
 | ART-05 | Several artists (comma), track artists | App defaults; album artist "Harold Budd ,Brian Eno, Earth"; click "Brian Eno" in the tile, switch Album and Composer on, then click "Harold Budd" in the album popup; mock state `songArtists`: track 2 of TD-ALB-LIB by "Harold Budd, Brian Eno"; click a track artist in the album popup, the playlist popup (TD-PL), the queue and the player bar | Tile and popup: one link per artist (trimmed, separated by ", "), none for the whole name. A click closes the popup and searches the artist once per source with only the search area Artist on (stored, also after Album and Composer were switched on again); no composer request. Track artists get the same links: album popup (when not the album artist), playlist popup (`text2` before " • "), queue ("artist – album"), player bar (`title2` = `artist`); a click plays nothing and moves no queue entry | – | – |
+| ART-06 | Album artist link: same as a typed search | All view; click the artist of TD-ALB-LIB in its tile; then search the name by typing; then click the artist link in its album popup | Tile button "Search for <artist> in the artists"; the name in the search field, only the search area Artist on, one search per source, no artist menu; status line and grid (tiles, group lines) the same as for the typed search and the popup link; the popup closes, page scrolled to the top | read | local |
 
 ### 4.7 Album popup (POP)
 
@@ -224,7 +219,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | SRH-10 | Result grouped by album title, album artist, track artist and composer | Albums list with the term at a word start in the title, with an accented letter in the title, inside a word of the title, and in the artist only; every album of the library (`section=all`) with one album only found by its album artist, one already in the albums list, one with the term inside a word of the album artist; one composer album, one composer album that is also in the albums list | Groups in this order, each A–Z by title, empty groups left out: album title (term at a word start, case and accents ignored), album artist (library albums whose album artist has the term at a word start), track artist (rest of the albums list), composer (composers' albums not in a group before); each album in one group only; the library album list read once. Status line = line of the first group ("N albums with “<term>” in the album title"); a line of the same style with a fine line below before every further group ("… as an album artist", "… as a track artist", "… as a composer"); no random tile | – | local |
 | SRH-11 | Search areas | Chips Album / Artist / Composer in the search field; search “fugue” (data of SRH-10); switch Artist on, then Album off, then Artist off, then Composer on; reload; a chip with an empty field | Default only Album: title group, no library album list, no composer request. A chip change searches again at once: + Artist → title, album artist and track artist groups, library album list read once; − Album → album artist and track artist groups, list not read again; all off → hint “Select at least one search area.”, no search; only Composer → composer group, no albums list. Chip states stored across a reload; with an empty field a chip starts no search | – | – |
 | SRH-12 | Search button | Start; click the search button; search; Esc in the field; click the button, search, click the button again; show the field, search, click the clear button (×) of the field (Safari, Chrome) | Field hidden at the start, search, filter and queue button in this order. The button shows field and search areas with focus in the field and is highlighted in the accent colour while the field is shown; Esc or the button hides the field (focus back on the button), clears the term and restores the selected view (chip pressed, status line of the view, no request). Clear button (×): filled circle in the dim text colour in both designs; empties the field and restores the view, the field stays | read | – |
-| SRH-13 | View finishes during a search | Delayed answer or failure of artist (TD-ART), genre, CD, All, New, HD, Playlists; meanwhile search, then clear | Results stay; clearing shows the view or its error (with popup) | – | local |
+| SRH-13 | View finishes during a search | Delayed answer or failure of genre, CD, All, New, HD, Playlists; meanwhile search, then clear | Results stay; clearing shows the view or its error (with popup) | – | local |
 | SRH-14 | Composers read at a time | Search answer with a composers list of 6 composers, each composer's browse menu answers after 300 ms | Every composer's browse menu read once; at most 3 of them at a time | – | – |
 
 ### 4.9 Player footer (FTR)

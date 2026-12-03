@@ -178,31 +178,6 @@ function createPlayer(opts = {}) {
     if (/bySection:(Album|Artist|Song|Composer)/.test(key)) return fx("06");
     // Section "#" carries the recorded albums, all other sections are empty
     if (/:S:Album\//.test(key)) return /section=%23/.test(key) ? fx("07") : '<browse type="albums"></browse>';
-    // Artist menu -> link to the artist's albums (library: the recorded albums of that artist, USB: none)
-    const art = (key.match(/(?:[?&]|%3F)artist=([^&]*)/) || [])[1];
-    if (/MG\/LocalMusic-Artist\?/.test(key)) {
-      const svc = key.split(":")[0];
-      return (
-        `<browse type="menu"><item browseKey="${svc}:Album/%2Flibrary%2Fv1%2FAlbums%3Fartist=${art}&amp;service=${svc}" text="Albums" type="link"></item>` +
-        `<item browseKey="${svc}:Song/%2Flibrary%2Fv1%2FSongs%3Fartist=${art}&amp;service=${svc}" text="Songs" type="link"></item></browse>`
-      );
-    }
-    if (/:Album\/%2Flibrary%2Fv1%2FAlbums%3Fartist=/.test(key)) {
-      if (key.startsWith(USB)) return '<browse type="albums"></browse>';
-      const name = decodeURIComponent(art.replace(/\+/g, " "));
-      // Like the real player (API test E17), the artist list does not mark favourites: no isFavourite,
-      // no &isFavourite=1 in the context menu key, favourite-add also for favourites.
-      return fx("07").replace(/\s*<item [^>]*type="album">[\s\S]*?<\/contextMenu>\s*<\/item>/g, (it) =>
-        (it.match(/ text2="([^"]*)"/) || [])[1]?.replace(/&amp;/g, "&") === name
-          ? it
-              .replace(/ isFavourite="true"/, "")
-              .replace(/&amp;isFavourite=1/, "")
-              .replace("/DeleteFavourite", "/AddFavourite")
-              .replace("favourite-delete", "favourite-add")
-              .replace("Remove favourite", "Favourite")
-          : "",
-      );
-    }
     // Like the real player (API tests E25 / E26): with a non-English Accept-Language (e.g. a German browser)
     // the track list of an album is an empty menu.
     if (/MG\/LocalMusic-Album/.test(key))

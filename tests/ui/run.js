@@ -353,24 +353,6 @@ async function buildTD(get) {
   };
   D.LM = await get("/audioPreset"); // null: player without listening modes
   D.VER = { bluos: stOf(await get("/GitVersion"))("version"), api: stOf(await get("/Version"))("version") };
-  // TD-ART: artist of a favourite with albums (artist menu -> albums link on every source, like the app)
-  D.ART = "";
-  D.ART_ALBUMS = [];
-  for (const f of D.FAV) {
-    const albums = [];
-    for (const svc of D.SVC) {
-      const link = itemsOf(await browse(svc + ":MG/LocalMusic-Artist?artist=" + formEnc(f.a))).find(
-        (i) => i.type === "link" && /:Album\//.test(i.browseKey || ""),
-      );
-      if (link) albums.push(...(await albumsOf(link.browseKey)));
-    }
-    if (albums.length) {
-      D.ART = f.a;
-      D.ART_ALBUMS = albums;
-      break;
-    }
-  }
-  D.FAV_ART = D.ART_ALBUMS.filter((x) => D.FAV.some((f) => f.t === x.text && f.a === x.text2));
   // Statistics of the about popup (summed over the sources like the app)
   D.STAT_LISTS = Object.values(D.MENU).reduce(
     (n, m) => n + itemsOf(m, (i) => /bySection:(Album|Artist|Song|Composer)/.test(i.browseKey || "")).length,
@@ -1104,7 +1086,10 @@ test(
         img: !!e.querySelector(".cov img"),
       })),
     );
-    ok(tl.length && tl.every((x) => x.img && x.label === "Albums by " + x.a), "cover and artist button");
+    ok(
+      tl.length && tl.every((x) => x.img && x.label === `Search for ${x.a} in the artists`),
+      "cover and artist button",
+    );
     eqCount(
       t.reqs(/^\/library\/v1\/Albums.*category=FAVOURITES/).length,
       TD.SRC.length,
@@ -1609,8 +1594,7 @@ test("CHP-18 outdated genre failure is dropped: another chip, another source sel
   eq(await t.page.$("#apidlg[open]"), null, "no error popup over the new selection");
 });
 
-test("CHP-19 outdated failure is dropped: All, favourite state of an artist; a current failure stays", async (t) => {
-  const artist = await t.page.evaluate(() => shown[0].a);
+test("CHP-19 outdated failure is dropped: All; a current failure stays", async (t) => {
   const leave = async (match, start) => {
     const late = t.player.state.hold(match, 500);
     await start();
@@ -1624,7 +1608,6 @@ test("CHP-19 outdated failure is dropped: All, favourite state of an artist; a c
   };
   await leave(/bySection:Album/, () => t.chip("All"));
   await leave(/:S:Album\//, () => t.chip("All"));
-  await leave(/CM\/LocalMusic-Album/, () => t.page.evaluate((a) => void showArtist(a), artist));
   // All still selected: the requests that still run must not write their progress over the error
   t.player.state.overrides.push({ match: /:S:Album\//, status: 500, delay: 100, times: 1 });
   t.player.state.overrides.push({ match: /:S:Album\//, delay: 300 });
@@ -2199,98 +2182,58 @@ test("FAV-05 failed toggle: popup, heart unchanged", async (t) => {
   eq(await t.page.getAttribute(tile + " .favc", "aria-pressed"), "true", "heart unchanged");
 });
 
-// ---------- 4.6 Artist view (ART) ----------
+// ---------- 4.6 Artist links (ART) ----------
+// ART-06: the album artist link (tile, popup) searches the artist like a typed search in the Artist area
 test(
-  "ART-01 ART-02 ART-04 artist: albums via the artist's browse menu, favourites marked, cached",
+  "ART-06 album artist link in the tile and the popup: the same result as a typed search in the Artist area",
   async (t) => {
-    ok(TD.ART, "a favourite whose artist has albums");
-    const tile = await t.page.$$eval(
-      "#grid .item",
-      (x, a) => x.findIndex((e) => e.querySelector(".card.ar span")?.textContent === a),
-      TD.ART,
-    );
-    ok(tile > 0, "artist tile in the favourites");
-    const before = t.player.state.requests.length;
-    await t.page.click(`#grid .item:nth-child(${tile + 1}) .card.ar`);
-    await t.waitMsg(/^\d+ albums? by /);
-    eq(await t.msg(), nAlb(TD.ART_ALBUMS.length) + " by " + TD.ART, "status line");
-    const albums = await t.page.evaluate(() =>
-      shown.map((a) => ({ t: a.t, a: a.a, fav: favOf(a).on, ok: !!(a.play && a.menu["addAll-last"]) })),
-    );
-    eq(albums.map((a) => a.t).sort(), TD.ART_ALBUMS.map((a) => a.text).sort(), "albums of the artist");
-    ok(
-      albums.every((a) => a.a === TD.ART && a.ok),
-      "only albums of the artist, play and queue URLs from the player",
-    );
-    const r = t.player.state.requests.slice(before).map((x) => decodeURIComponent(x));
-    eq(
-      r.filter((x) => /bySection:Album|S:Album\//.test(x)),
-      [],
-      "All list not loaded",
-    );
-    eqCount(
-      r.filter((x) => /^\/Browse/.test(x) && !/CM\/LocalMusic-Album/.test(x)).length,
-      2 * TD.SRC.length,
-      "artist menu + albums link per source",
-    );
-    // The artist list does not mark favourites (API test E17): the app compares with the player's favourites
-    // (library only) and reads the context menu of each favourite with &isFavourite=1.
-    eq(
-      r.filter((x) => /^\/library\/v1\/Albums\?/.test(x) && !/start=/.test(x)),
-      [`/library/v1/Albums?service=${TD.LIB}&category=FAVOURITES`],
-      "favourites of the library asked once",
-    );
-    eq(
-      r.filter((x) => /CM\/LocalMusic-Album/.test(x)).sort(),
-      TD.FAV_ART.map(
-        (a) =>
-          "/Browse?withContextMenuItems=1&key=" + a.contextMenuKey.replace(/&isFavourite=1/, "") + "&isFavourite=1",
-      ).sort(),
-      "context menu read only for the favourites",
-    );
-    eq(
-      albums
-        .filter((a) => a.fav)
-        .map((a) => a.t)
-        .sort(),
-      TD.FAV_ART.map((a) => a.text).sort(),
-      "favourites marked, the others not",
-    );
-    const fav = TD.FAV_ART[0];
-    const i = await t.tileOf(fav.text);
-    await t.page.hover(`#grid .item:nth-child(${i})`);
-    eq(await t.page.getAttribute(`#grid .item:nth-child(${i}) .favc`, "aria-pressed"), "true", "filled heart");
-    ok(
-      await t.page.evaluate(
-        (x) => /^\/DeleteFavourite/.test(shown.find((a) => a.t === x).menu["favourite-delete"] || ""),
-        fav.text,
-      ),
-      "remove URL from the player's context menu",
-    );
-    await t.chip("New");
-    await t.settle();
-    const n = t.player.state.requests.length;
-    await t.page.evaluate((a) => showArtist(a), TD.ART);
-    await t.waitMsg(/^\d+ albums? by /);
-    eq(
-      t.player.state.requests.slice(n).filter((x) => /^\/Browse/.test(x)).length,
-      0,
-      "second time from the session cache",
-    );
-  },
-  R,
-);
-
-test(
-  "ART-03 artist link in the popup closes it and shows the artist",
-  async (t) => {
+    const a = TD.ALB_LIB;
+    ok(a.a && !a.a.includes(","), "one album artist");
     await t.page.evaluate(() => scrollTo(0, 200));
     await t.all();
+    const tile = `#grid .item:nth-child(${await t.tileOf(a.t)})`;
+    eq(await t.page.getAttribute(tile + " button.card.ar", "aria-label"), `Search for ${a.a} in the artists`, "tile");
+    const areas = () => t.page.$$eval("#sin button", (x) => x.map((e) => e.getAttribute("aria-pressed")).join());
+    // The grid as the user sees it: tiles and group lines, with the status line
+    const result = async () => ({
+      msg: await t.msg(),
+      grid: await t.page.$$eval("#grid > [role=listitem]", (x) => x.map((e) => e.textContent)),
+    });
+    const before = t.player.state.requests.length;
+    await t.page.click(tile + " button.card.ar");
+    await t.waitMsg(`“${a.a}”`);
+    eq(await t.page.inputValue("#q"), a.a, "the artist in the search field");
+    eq(await areas(), "false,true,false", "only the Artist area on");
+    eq(t.reqs(new RegExp(`[?&]q=${reEsc(a.a)}(&|$)`)).length, TD.SRC.length, "one search per source");
+    eq(
+      t.player.state.requests.slice(before).filter((x) => /LocalMusic-Artist/.test(decodeURIComponent(x))),
+      [],
+      "no artist menu",
+    );
+    const clicked = await result();
+    ok(
+      clicked.grid.some((x) => x.includes(a.t)),
+      "the album in the result",
+    );
+    // Typed search: the same groups and albums
+    await t.page.fill("#q", "");
+    await t.page.press("#q", "Enter");
+    await t.waitMsg(/^\d+ albums?$/);
+    await t.page.fill("#q", a.a);
+    await t.page.press("#q", "Enter");
+    await t.waitMsg(`“${a.a}”`);
+    eq(await result(), clicked, "same result as the typed search");
+    // Album popup: the artist link closes it and searches the same way, from the top of the page
+    await t.page.press("#q", "Escape");
+    await t.waitMsg(/^\d+ albums?$/);
+    await t.page.evaluate(() => scrollTo(0, 200));
     await openLibAlbum(t);
+    eq(await t.page.getAttribute("#da button", "title"), `Search for ${a.a} in the artists`, "popup link");
     await t.page.click("#da button");
-    await t.waitMsg(" by " + TD.ALB_LIB.a);
+    await t.waitMsg(`“${a.a}”`);
     ok(!(await t.page.$("#dlg[open]")), "popup closed");
     eq(await t.page.evaluate(() => scrollY), 0, "scrolled to the top");
+    eq(await result(), clicked, "popup link: same result");
   },
   R,
 );
@@ -2474,7 +2417,7 @@ test(
         .$$eval("#dlg .dl > .cov button, #dlg .info button", (b) =>
           b.map((x) => x.getAttribute("aria-label") || x.title),
         )
-        .then((l) => l.filter((x) => !/^Albums by|^Show albums by/.test(x))),
+        .then((l) => l.filter((x) => !/^Search for /.test(x))),
       [],
       "no play / queue / heart buttons in the popup",
     );
@@ -3421,10 +3364,6 @@ test(
 );
 
 test("SRH-13 a view that finishes during a search waits until the search is cleared", async (t) => {
-  // the artist view reads a favourite state only for an artist with a favourite album (TD-ART)
-  ok(TD.ART, "a favourite whose artist has albums");
-  const artist = TD.ART;
-  const byArtist = () => t.page.evaluate((a) => void showArtist(a), artist);
   const changedPlaylists = () =>
     t.page.evaluate(() => {
       playlists.shift(); // as if one playlist was new on the player
@@ -3432,7 +3371,6 @@ test("SRH-13 a view that finishes during a search waits until the search is clea
     });
   const failed = "Loading failed: Player responded with 500";
   const views = [
-    { match: /CM\/LocalMusic-Album/, start: byArtist, msg: / by /, status: 500, popup: "Reading the favourite state" },
     { match: /[?&]genre=/, start: () => t.chip(TD.GEN_ONE), msg: / in the genre / },
     { match: /quality=cd/, start: () => t.chip("CD"), msg: /in CD quality/ },
     { match: /:S:Album\//, start: () => t.chip("All"), msg: /^\d+ albums?$/ },

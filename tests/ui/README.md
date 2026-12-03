@@ -88,8 +88,6 @@ Per step: time, requests and data (without covers), covers and their data, long 
 - **Scrolling:** scrolling to the end of All stops after `--scroll-max <s>` (default 180; the row shows the tiles reached); `--no-scroll` leaves it out.
 
 ## Update the fixtures
-Before recording, at least one favourite album must be in the first album section of the library (e.g. "1" by Peter Gabriel): the mock lists the albums of an artist from that section only, ART-01 and SRH-13 need a favourite among them.
-
 1. Record the answers with the API tests against a player: `PLAYER=<IP address> node --test tests/api/read.test.js` (from the repository root, see [`tests/api`](../api/README.md)); they go to `tests/api/fixtures/` (git-ignored) and contain details of the network and library.
 2. `node tests/api/sanitize-fixtures.js` copies them here without personal details.
 
