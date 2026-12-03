@@ -2166,8 +2166,14 @@ request("E50 Tags of the library songs", {
         if (bad.length) report.trackGaps.push(where + ": no number: " + bad.join(", "));
         const nums = new Set(tracks.filter((t) => /^\d+$/.test(t)).map(Number));
         const max = Math.max(0, ...nums);
-        const gaps = [];
-        for (let n = 1; n <= max; n++) if (!nums.has(n)) gaps.push(n);
+        const gaps = []; // ranges of missing numbers, e.g. "17-98"
+        for (let n = 1; n <= max; n++)
+          if (!nums.has(n)) {
+            let to = n;
+            while (to + 1 <= max && !nums.has(to + 1)) to++;
+            gaps.push(to > n ? n + "-" + to : String(n));
+            n = to;
+          }
         if (gaps.length) report.trackGaps.push(where + ": missing " + gaps.join(", ") + " (up to " + max + ")");
       }
     }
