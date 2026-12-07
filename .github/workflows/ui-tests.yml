@@ -21,7 +21,7 @@ jobs:
   ui:
     name: ${{ matrix.target.os }} / ${{ matrix.target.browser }} / ${{ matrix.viewport }}
     runs-on: ${{ matrix.target.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30 # a slow package mirror can stretch the browser install to over 10 minutes
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +66,7 @@ jobs:
   mobile:
     name: ${{ matrix.target.os }} / ${{ matrix.target.browser }} / ${{ matrix.target.device }}
     runs-on: ${{ matrix.target.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30 # a slow package mirror can stretch the browser install to over 10 minutes
     strategy:
       fail-fast: false
       matrix:
