@@ -2085,8 +2085,9 @@ request("M47 Quality in /Status while paused", {
       expect(r.paused.state).to.equal("pause");
       expect(r.paused.song).to.equal(r.playing.song);
     });
-    test("quality while paused: missing or as before", () =>
-      expect(["", r.playing.quality]).to.include(r.paused.quality));
+    // MQA (mqa, mqaAuthored) is known only while the decoder runs
+    test("quality while paused: missing for MQA, else as before", () =>
+      expect(r.paused.quality).to.equal(/^mqa/.test(r.playing.quality) ? "" : r.playing.quality));
     test("plays again", () => expect(["play", "stream", "connecting"]).to.include(r.after.state));
   },
 });

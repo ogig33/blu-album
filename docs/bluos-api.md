@@ -137,7 +137,8 @@ GET /Status?timeout=<seconds>&etag=<etag>
 | `shuffle`, `repeat` | shuffle `0` / `1`; repeat `0` = queue, `1` = track, `2` = off |
 | `volume`, `db`, `mute`, `muteVolume`, `muteDb` | volume 0–100 (`-1` = fixed), in dB, mute state |
 | `quality` | `cd`, `hd`, `dolbyAudio`, `mqa`, `mqaAuthored`, or the bitrate (lossy) |
-| `streamFormat` | e.g. `MP3 320 kb/s`, `FLAC 16/44.1` |
+| `streamFormat` | e.g. `MP3 320 kb/s`, `FLAC 16/44.1`; MQA without the codec, e.g. `24/96` |
+| `mqaOFS` | only while an MQA track plays: its original sample rate in Hz, e.g. `96000` |
 | `service`, `serviceName`, `serviceType`, `serviceIcon` | source of the playing item |
 | `image`, `currentImage`, `stationImage` | images |
 | `infourl`, `lyricsid` | values for [`/Info`](#get-info) |
@@ -159,7 +160,7 @@ GET /Status?timeout=<seconds>&etag=<etag>
 - Clients advance `secs` themselves while `state` is `play` or `stream`.
 - `quality` is `hd` here but `hr` in the library filter. MP3 files report their bitrate; recognise MP3 by `streamFormat`.
 - MQA is recognised only while a track plays: in the first seconds of an MQA track `quality` is not yet `mqa` (e.g. `hd` for a file the library lists as `hd`) and may change between that value and `mqa` several times, then stays `mqa` (within about 10 s); `streamFormat` changes between e.g. `FLAC 24/44.1` and `24/44.1` meanwhile. Each change ends a long poll.
-- While `state` is `pause`, `quality` is missing for an MQA track; a CD quality FLAC file (`cd`) keeps it.
+- While `state` is `pause`, `quality` and `mqaOFS` are missing for an MQA track, `streamFormat` stays; every other file keeps its `quality` (`cd`, `hd`, bitrate).
 - One long poll on `/Status` *or* [`/SyncStatus`](#get-syncstatus) is usually enough: `syncStat` changes whenever `/SyncStatus` changes.
 - Grouped players: `/Status` of a secondary player is a copy of the primary's; use [`/SyncStatus`](#get-syncstatus) for the volume of each secondary.
 
