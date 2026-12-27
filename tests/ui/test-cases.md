@@ -155,6 +155,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | GRD-14 | Covers of a former view | Mock: covers answer after 600 ms, nothing playing; All, at once Favourites | At most the 2 covers of All asked before the switch; no further cover of All asked; the Favourites covers are shown | – | – |
 | GRD-15 | Covers of tiles scrolled past | Mock: generated library of 1,500 albums (`big-library.js`), covers after 100 ms; All, scroll 15 screens quickly | The covers on the screen are shown; covers asked for fewer than half of the tiles scrolled past (their row now more than 800 px above the screen) | – | – |
 | GRD-16 | Rows change | New rendered ten times over, scroll down 3 screens; cover size S, then L (desktop) | The album at the top of the screen stays there (within one row) | read | – |
+| GRD-17 | Covers wait for the queue | Mock: the answer to `/Playlist` is held back, nothing playing; load the queue, All; again with HTTP 500, New | No new cover request until the queue is answered, also when it fails; then the covers on the screen are shown | – | – |
 
 ### 4.5 Favourites (FAV)
 

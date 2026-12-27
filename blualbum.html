@@ -2488,9 +2488,10 @@ let dragging = false, vWant = 0, vTimer = 0, vLast = 0;
 // Long polling of /Status. pollId invalidates running loops, pollCtl aborts the pending request (null = no polling),
 // pollAt: start time (ms) of the latest request, tickAt: time of the latest tick (see watchPoll()).
 let pollId = 0, pollCtl = null, pollAt = 0, tickAt = Date.now();
-// Queue panel: open (pinned), playlist id (pid), current song index, request counter,
+// Queue panel: open (pinned), playlist id (pid), current song index, request counter, qLoads: loads in progress
+// (the grid asks no new covers meanwhile, see pumpCovers()),
 // qDragEnd: time (ms) a drag in the queue ended (the click that follows a drag is ignored), qCutObs: marks cut lines.
-let qOpen = false, qPid = "", qSong = "", qSeq = 0, qDragEnd = 0, qCutObs = null;
+let qOpen = false, qPid = "", qSong = "", qSeq = 0, qLoads = 0, qDragEnd = 0, qCutObs = null;
 // Album popup: only the newest opened album may fill the popup, none after it was closed. popCache: album key -> [track list
 // (/Browse), songs (/library/v1/Songs)] of the last POP_CACHE albums opened (Map in the order of use).
 let dlgSeq = 0, popCache = new Map();
@@ -3437,7 +3438,9 @@ function coverNear(img, near) {
 }
 // Asks the waiting grid covers, at most COVER_PARALLEL at a time, the one nearest to the screen first. A loaded cover
 // (or a failed one, its img is removed) is no longer observed; an aborted one is asked again when it comes near.
+// None while the queue loads: the player answers /Playlist late while it serves covers; loadQueue() goes on with them.
 function pumpCovers() {
+  if (qLoads) return;
   while (coverBusy.size < COVER_PARALLEL && coverWait.size) {
     let img = null, best = Infinity;
     coverWait.forEach((i) => {
@@ -3920,6 +3923,7 @@ async function loadQueue() {
     ol.innerHTML = "";
     return;
   }
+  qLoads++;
   try {
     const songs = [], STEP = 200;
     let total = 0, start = 0;
@@ -3970,6 +3974,9 @@ async function loadQueue() {
       $("#qcount").textContent = "Could not load queue";
       apiFail("Loading the queue did not succeed", e);
     }
+  } finally {
+    qLoads--;
+    pumpCovers();
   }
 }
 // Moves queue entry `from` to position `to` (0-based; `to` = its position afterwards, API tests P19–P22: the entry

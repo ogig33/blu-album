@@ -2,6 +2,9 @@
 
 All notable changes to BluAlbum. Versions follow [semantic versioning](https://semver.org/): PATCH for fixes and visual changes, MINOR for new features.
 
+## Unreleased
+- Fix: a long queue appears faster while album covers are loading.
+
 ## 0.16.0
 - Artist links: names are also split at "&", "+", "and", "with", "x", "feat.", "featuring", "vs.", ";" and " / "; the new setting "Split artist names" switches the split off.
 - Fix: an artist link shows the same albums as the artist search, samplers with all their tracks.

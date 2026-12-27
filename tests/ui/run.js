@@ -2026,6 +2026,37 @@ test(
 );
 
 test(
+  "GRD-17 no new grid covers while the queue loads",
+  async (t) => {
+    const QUEUE = /^\/Playlist\?start=0&end=199$/;
+    await t.page.waitForFunction(coversOnScreen);
+    let late = t.player.state.hold(QUEUE);
+    await t.page.evaluate(() => void loadQueue());
+    await late.asked();
+    let n = gridCovers(t).length;
+    await t.all();
+    await t.settle(500);
+    eq(gridCovers(t).length, n, "no cover asked while the queue loads");
+    await late.release();
+    await t.page.waitForFunction(coversOnScreen);
+    ok(gridCovers(t).length > n, "covers asked after the queue");
+    // The queue cannot be loaded: the covers go on as well
+    late = t.player.state.hold(QUEUE, 500);
+    await t.page.evaluate(() => void loadQueue());
+    await late.asked();
+    n = gridCovers(t).length;
+    await t.chip("New");
+    await t.waitMsg(/recently added/);
+    await t.settle(500);
+    eq(gridCovers(t).length, n, "no cover asked while the queue loads (failure)");
+    await late.release();
+    await t.apiPopup("Loading the queue did not succeed");
+    await t.page.waitForFunction(coversOnScreen);
+  },
+  { playing: false },
+);
+
+test(
   "GRD-16 the album at the top of the screen stays there when the rows change (cover size)",
   async (t) => {
     await t.chip("New");
