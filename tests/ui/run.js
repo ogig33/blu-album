@@ -1237,9 +1237,11 @@ test(
 test(
   "GRD-13 grid covers: at most 2 requests at the same time, the covers on the screen first",
   async (t) => {
-    // no cover of Favourites open any more (on a small screen some are far below it and never asked)
+    // Favourites done: no cover waits or is asked any more (on a small screen some are far below it and never asked).
+    // The requests open at the mock alone do not tell: there are none for a moment between two covers.
     await t.page.waitForFunction(coversOnScreen);
-    for (let i = 0; i < 50 && t.player.state.open["/Artwork"]; i++) await sleep(100);
+    await t.page.waitForFunction(() => !coverWait.size && !coverBusy.size);
+    eq(t.player.state.open["/Artwork"], 0, "no cover request open before All");
     t.player.state.maxOpen = {};
     const n = gridCovers(t).length;
     await t.all();
