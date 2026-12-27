@@ -1007,7 +1007,7 @@ Tracks of an album:
 **Notes**
 
 - Keys are opaque: pass them unchanged, URL-encoded, as `key=`. Paging with `nextKey`; the page size is fixed by the player.
-- With a German `Accept-Language` (as browsers send it) some album keys (`LocalMusic:MG/LocalMusic-Album?…`) answer an empty `<browse type="menu"/>` instead of the tracks; with `Accept-Language: en` or without the header they answer normally.
+- With an `Accept-Language` other than `en` (e.g. `de`, `fr`, `en-US`, `*`; browsers send the system language) album keys (`LocalMusic:MG/LocalMusic-Album?…`) may answer an empty `<browse type="menu"/>` instead of the tracks, for every album or for none, depending on a state of the player (cause unknown); with `en` as the first language or without the header they answer normally.
 - Right after a rescan (see [`/Reindex`](#get-reindex)), album keys may also answer an empty `<browse type="menu"/>`, with any `Accept-Language`, although `indexing` of [`/Status`](#get-status) is already `0` and [`/library/v1/Songs`](#get-libraryv1songs) lists the album's songs; a few minutes later the same key answers the tracks again.
 - Multi-disc albums: the track list has no disc marker; all discs follow in one list. Track *i* is song *i* of [`/library/v1/Songs`](#get-libraryv1songs) for the same album (sorted by `discno`, then `track`), which gives its disc. The number in `text` is the `track` tag; titles may repeat on different discs.
 - Album track list: `text` is "<track>. <title>"; a song without a track number tag shows only its title and comes first. Like [`/library/v1/Songs`](#get-libraryv1songs) with `album` and `artist`, it also lists the songs of another album of the same title on which the album artist is a track artist.
@@ -1048,6 +1048,7 @@ Tracks of an album:
 - Library search: every result list wraps the `/library/v1` endpoint of its type with `expr=<q>` (e.g. `LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fexpr=love&service=LocalMusic`).
   - A term matches at the start of a word, not inside a word; case and accents are ignored (`buble` finds `Bublé`); several words are matched as one string, punctuation included.
   - Albums: title and track artists of the album's songs; **not the album artist**, not song titles, not composers. Songs: title only (not the track artist). Composers: composer name. Artists: track artists only.
+  - **Paging skips one result per page** of albums and songs: a page has 50 results, but `nextKey` (and `nextlink` of `/library/v1`) continues at `start=51` (then 102 …). Artists (50, next `start=50`) and composers (51, next `start=51`) are complete.
   - Album artists are only in the sectioned artists list (`…bySection:Artist/…`, [`/library/v1/Artists`](#get-libraryv1artists)) and in `<art>` of [`/library/v1/Albums`](#get-libraryv1albums).
 
 ### `GET /Info`
@@ -1554,7 +1555,7 @@ GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&cate
 **Notes**
 
 - Without a filter (or only `service`) the answer is empty.
-- `section=all` answers the same albums as the requests per section; no paging (`limit`, `count`, `start`, `offset` ignored). In a [`/Browse`](#get-browse) key only the first section is answered.
+- `section=all` answers the same albums as the requests per section; no paging (`limit`, `count`, `start`, `offset` ignored), except with `expr`: 50 albums and a `nextlink`. In a [`/Browse`](#get-browse) key only the first section is answered.
 - `section=all` fails silently: `category`, `recent` and `composer` are ignored (all albums); `artist` and `expr` filter the list, but the index (`length=1`) counts 0.
 - `genre` takes the value as in the `browseKey` of the genre (e.g. `R%26B`).
 - Filters combine: `genre` and `quality` narrow `section`, `artist`, `category` and `recent` (with `recent` within the 1000 newest albums); `quality` also narrows `expr`, `genre` with `expr` answers empty. Alone, `genre` and `quality` answer empty.
@@ -4176,6 +4177,6 @@ GET  /mcp   (event stream from the server)
 
 - Transport "Streamable HTTP" (MCP 2025-06-18); no authentication, no session (`Mcp-Session-Id`). CORS: `Access-Control-Allow-Origin: *`, methods `GET, POST, OPTIONS`.
 - `search_music` on the library wraps [`/library/v1/Albums`](#get-libraryv1albums) / [`/library/v1/Songs`](#get-libraryv1songs) with `expr`, sorted by title; `artists` gives only `title` and `context_menu_key`; `playlists` is not supported for the library.
-- **Paging skips one result per page:** a page has 50 results, but `next_key` continues at `start=51` (then 102 …).
+- **Paging skips one result per page:** as in the search of [`/Browse`](#get-browse).
 - Every tool is annotated `readOnlyHint: false`, `destructiveHint: true`, `openWorldHint: true`, also the reading ones.
 - For the local library only the search: no browsing, no filters (genre, quality, decade, favourites), no track list of an album, no covers (only the `/Artwork` path).

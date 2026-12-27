@@ -30,6 +30,7 @@ Do not build these; when asked, point to the alternative.
 ## Where to look
 
 - `docs/bluos-api.md` – BluOS API reference (chapter 10: service functions `/Albums`, `/Playlists`, `/Songs` … and `/Artwork`, dispatched by `service`; chapter 11: library functions `/library/v1`): every endpoint with parameters, answers, verified state and pitfalls (answer language, `hd` / `hr`, MP3 quality, favourite state, genres, `/Delete` forms, CORS of `/Artwork`, …). **Look up an endpoint here before using or changing a player request.**
+- `private/docs/bluos-api-limitations.md` – known bugs, missing functions and inconsistencies of the API with suggestions, written as feedback for the BluOS developers; independent of BluAlbum; update it when a limitation is found or fixed.
 - `docs/bluos-api-browse.md`, `docs/bluos-api-library.md` – diagrams: how the answers of `/Browse` and of `/library/v1` lead to each other in the local library.
 - `private/` – the owner's private content, git-ignored and never published (missing in worktrees, cloud sessions and clones): `tools/` (API tools), `docs/` (private notes). Keep every API tool and private note there; public files only say that they exist. The owner's library tools (covers, tags) are a separate project: `~/Documents/Development/music-library-enhancer`. The API tests are public (`tests/api`); their fixtures and `config.json` (player address) are git-ignored.
 - `private/docs/blu-album-api-usage.md` – every click of the app with its requests, measurements and endpoint choices.
@@ -64,7 +65,7 @@ Do not build these; when asked, point to the alternative.
 - **Keep wording short:** precise, no lengthy explanations, examples only where needed.
 - **Diagrams:** Mermaid in a fenced block (GitHub renders it), only where paths or order are hard to see in a table or text (e.g. the browse tree `docs/bluos-api-browse.md`); a large diagram gets its own file next to its document; the diagram adds to the table, never replaces it; only verified facts; change it together with its table.
 - **Keep documentation up-to-date** - any change with impact on docs must be reflected there 
-  - BluOS API reference `docs/bluos-api.md`.
+  - BluOS API reference `docs/bluos-api.md`, API limitations `private/docs/bluos-api-limitations.md`.
   - BluAlbum API usage `private/docs/blu-album-api-usage.md`.
   - BluAlbum music library end user guidance `docs/blu-album-library-guidance.md`
   - BluAlbum test cases in `tests/ui/test-cases.md` and `tests/api/test-cases.md`, test concept in `tests/README.md`.
