@@ -93,7 +93,7 @@ Do not build these; when asked, point to the alternative.
   - Then `node private/tools/build-wordlist.js` (no requests): requests of the BluOS Controller app missing in `docs/bluos-api.md`, and the wordlists for ffuf (never request `denied.txt` unchecked).
 - Test methodology: `tests/README.md` (environments, when which tests run, rules).
   - At most 50 UI tests are marked `local` (column Local of `tests/ui/test-cases.md`; `tests/ui/run.js` stops above it); the limit is reached: a new case gets "–" unless another one gives up its mark. No limit on the total.
-  - GitHub runs every UI test in every browser (Safari, Chrome, Edge, Firefox) and system (macOS, Linux, Windows), and on emulated phones and tablets (`--device`; tests marked `mouse` or `desktop` are skipped there).
+  - GitHub runs every UI test in Chrome, Edge and Firefox on Windows and Linux, and on emulated phones and tablets (`--device`, iPhone and iPad on macOS; tests marked `mouse` or `desktop` are skipped there). No desktop jobs on macOS (removed 2026-12-07: too few macOS runners, queued jobs were cancelled unstarted); Safari and Chrome on macOS run locally.
   - Lint (ESLint: `blualbum.html`, `tests/ui`, `tests/api`), format (Prettier, test scripts only; `blualbum.html` keeps its compact style) and CodeQL (default setup: JavaScript / TypeScript and GitHub Actions) run on GitHub; locally with the commands in `tests/README.md` "Static checks" (`.github/lint/node_modules` installed 2026-11-27, CodeQL CLI and query packs 2026-11-28).
 
 
@@ -168,7 +168,7 @@ Do not build these; when asked, point to the alternative.
 - App names used in `page.evaluate()` belong in `APP_GLOBALS` (`.github/lint/eslint.config.mjs`) and must not be assigned: ESLint fails (on GitHub; locally only with ESLint installed).
 - Loading a module of `tests/api` (`require`, `node -e`) runs its requests against the player: `node:test` starts every registered test. Check API test files with `node --check` only; `write/` and `manual/` change the player.
 - `--player`: GRD-06, FAV-04 and POP-06 fail on the fixed 400 ms wait; repeat with `UI_SLOW=8` before chasing a bug.
-- GitHub macOS runners: SET-02 (Chrome loses localStorage) and SRH-11 (WebKit page error on reload) fail now and then; re-run before chasing a bug.
+- GitHub macOS runners: SRH-11 (WebKit page error on reload) fails now and then; a job cancelled with "not acquired by Runner" never started (too few macOS runners): re-run before chasing a bug.
 - Locally Safari (WebKit) fails CHP-21 now and then with a page error of the status long poll ("access control checks") under load, e.g. right after a full run (passes alone); Firefox (Playwright's build, not installed as an app) fails focus tests (CON-06, SRH-12, POP-21, LAY-02) with parallel jobs and passes with `--jobs 1`. Firefox runs on GitHub; locally only Chrome and Safari.
 - UI tests: no mouse click within about 20 px of the right edge of the window: in WebKit (macOS) it hits the page's overlay scrollbar whenever it is shown, `mousedown` / `mouseup` still reach the page, but no `click` follows (SET-01 failed this way, 2026-11-29).
 - WebKit: `AbortSignal.any()` with `AbortSignal.timeout()` never aborts a request (real clock; Playwright's fake clock hides it), use `reqLimit()`; a page opened as a file reports its errors only as "Script error." without the error (muted).

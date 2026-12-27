@@ -27,7 +27,7 @@ The test cases are the same in every environment; the environments differ in exe
 | ID | Environment | Execution | Platform (OS, browsers) | Scope | Player / data | Run |
 |---|---|---|---|---|---|---|
 | ENV-1 | UI, local, mock | Automated | macOS: Chrome (installed app), Safari (Playwright's WebKit) | 1200x800 (other sizes with `--viewport`); the 50 local tests, about 30 seconds; every case with `--all`, about 2.5 minutes | Mock player, fixtures | `npm test` in `tests/ui`; all: `npm run test:all` |
-| ENV-2 | UI, remote (GitHub Actions), mock | Automated | macOS: Safari (WebKit), Chrome · Windows: Edge, Chrome, Firefox · Linux: Chrome, Firefox | 1280x800, 1440x900@2, 1920x1080; every case; screenshots of the main views as artifact | Mock player, fixtures | `.github/workflows/ui-tests.yml`: push, pull request, Mondays, on demand |
+| ENV-2 | UI, remote (GitHub Actions), mock | Automated | Windows: Edge, Chrome, Firefox · Linux: Chrome, Firefox (macOS only locally, ENV-1: GitHub's few macOS runners left jobs unstarted) | 1280x800, 1440x900@2, 1920x1080; every case; screenshots of the main views as artifact | Mock player, fixtures | `.github/workflows/ui-tests.yml`: push, pull request, Mondays, on demand |
 | ENV-3 | UI, local, real player | Automated | macOS (home network): Chrome, Safari (WebKit) | 1200x800; the cases marked read (with `--write` also write), one at a time | Owner's player, live answers | `node run.js --player <ip>` (read) or `--player <ip> --write` |
 | ENV-4 | Safari app, real player | Manual | macOS: the Safari app (Playwright's WebKit is its engine, not the app) | Main views; the Safari pitfalls of `CLAUDE.md` (popup track list of a long album, old cached file) | Owner's player | By hand |
 | ENV-5 | iOS Simulator, real player | Manual | macOS: Xcode's iOS Simulator, Safari on iPhone (portrait) and iPad (portrait, landscape) | Main views, IP entry with the touch keyboard, no zoom after focusing a field, full-screen cover not cut off | Owner's player | Serve the folder (`python3 -m http.server 8000`), open `http://localhost:8000/blualbum.html` in the simulator; by hand |
@@ -43,7 +43,7 @@ In the UI environments the app runs as a `file://` page in a fresh browser profi
 | While changing the app | The local UI tests; the UI tests of the changed block (`--only <block>-`) | ENV-1 |
 | Unknown player behaviour, before using it | A new or extended API test, run on its own | ENV-6 |
 | Before a push | Every UI test; lint, format and CodeQL ([Static checks](#static-checks)) | ENV-1 (`npm run test:all`) |
-| Push, pull request, Mondays, on demand | Every UI test in every browser, system and window size, and on emulated phones and tablets; lint, format and CodeQL (CodeQL also weekly) | ENV-2, ENV-7 |
+| Push, pull request, Mondays, on demand | Every UI test in Edge, Chrome and Firefox on Windows and Linux at every window size, and on emulated phones and tablets; lint, format and CodeQL (CodeQL also weekly) | ENV-2, ENV-7 |
 | After a layout change | The UI tests on an emulated phone (`--device`); on request, main views on touch screens | ENV-7, ENV-5 |
 | Before and after a change of loading, rendering, sorting or search | `node perf.js` in `tests/ui`, compared with the previous result | ENV-1 |
 | After a firmware update | `read.test.js` and `write.test.js`, new fixtures, every UI test; optionally the UI tests against the player | ENV-6, ENV-1, ENV-3 |

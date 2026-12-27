@@ -60,11 +60,10 @@ The only requirement: on macOS the terminal needs the "Local Network" permission
 
 | Runner | Browsers |
 |---|---|
-| macOS | Safari (WebKit), Chrome |
 | Windows | Edge, Chrome, Firefox |
 | Linux (Ubuntu) | Chrome, Firefox |
 
-Chrome and Edge are the apps preinstalled on the runners, WebKit and Firefox are installed by Playwright. Every job runs all tests (`--all`). The workflow runs on pushes to `main` and pull requests that change `blualbum.html`, `tests/ui/` or the workflow, every Monday (new browser versions) and on demand (*Actions → UI tests → Run workflow*). Cover sizes and designs: one test sets every cover size (S / M / L) in every design (Day, Night, System with a light and a dark system) and checks the album wall: S < M < L, no horizontal scrolling, background brightness of the design and a title contrast of at least 4.5 (WCAG AA). With `--shots` the album wall is saved in every cover size, popup, queue, settings and full screen in Day and Night.
+No desktop jobs on macOS: Safari and Chrome on macOS run locally (`npm run test:all`, other sizes with `--viewport`); GitHub's few macOS runners left jobs unstarted until they were cancelled. Chrome and Edge are the apps preinstalled on the runners, WebKit and Firefox are installed by Playwright. Every job runs all tests (`--all`). The workflow runs on pushes to `main` and pull requests that change `blualbum.html`, `tests/ui/` or the workflow, every Monday (new browser versions) and on demand (*Actions → UI tests → Run workflow*). Cover sizes and designs: one test sets every cover size (S / M / L) in every design (Day, Night, System with a light and a dark system) and checks the album wall: S < M < L, no horizontal scrolling, background brightness of the design and a title contrast of at least 4.5 (WCAG AA). With `--shots` the album wall is saved in every cover size, popup, queue, settings and full screen in Day and Night.
 
 The job "mobile" runs every test on emulated phones and tablets (`--device`: window size, pixel ratio, user agent, touch screen, so the page sees `any-pointer: coarse` and `hover: none`; clicks stay mouse clicks):
 

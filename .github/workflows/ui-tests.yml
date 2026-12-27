@@ -1,5 +1,7 @@
-# UI tests of BluAlbum (tests/ui) on macOS, Windows and Linux in every supported browser,
+# UI tests of BluAlbum (tests/ui) on Windows and Linux in Chrome, Edge and Firefox,
 # each at three window sizes, all tests (--all); screenshots of the main views are kept as artifacts.
+# No desktop jobs on macOS: the owner runs Safari and Chrome there locally (ENV-1), and the few macOS runners
+# left queued jobs unstarted until GitHub cancelled them.
 # Job "mobile": phones and tablets emulated by Playwright (window size, pixel ratio, user agent, touch screen).
 # The tests run against the mock player with the sanitized fixtures: no player, no network.
 name: UI tests
@@ -26,9 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         target:
-          # Safari: Playwright's WebKit build, only on macOS (closest to the real Safari)
-          - { os: macos-latest, browser: safari, install: webkit }
-          - { os: macos-latest, browser: chrome }
           - { os: windows-latest, browser: edge }
           - { os: windows-latest, browser: chrome }
           - { os: windows-latest, browser: firefox, install: firefox }
