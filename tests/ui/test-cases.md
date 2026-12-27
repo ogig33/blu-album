@@ -20,20 +20,20 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | CHP | 4.3 Chips & views | Chip row, All, Favourites, New, quality, genres, caching, outdated results, sort order, library changes | 22 | 14 | 9 |
 | GRD | 4.4 Album grid | Tiles, rows near the screen, random album tile, hover buttons, status line, loading the covers | 16 | 10 | 3 |
 | FAV | 4.5 Favourites | Heart on the cover, toggling via the player, no local favourites | 6 | 5 | 2 |
-| ART | 4.6 Artist links | Album artist and track artist links search the artist like a typed search (several artists, track artists) | 2 | 1 | 1 |
+| ART | 4.6 Artist links | Album artist and track artist links search the artist like a typed search (several artists, separators, track artists) | 3 | 1 | 1 |
 | POP | 4.7 Album popup | Details, technical data, track list, playing a track, closing, cover in full screen | 22 | 11 | 4 |
 | SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
 | FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 21 | 11 | 4 |
 | FUL | 4.10 Full screen | Full-screen now playing view, background from the cover, full-size cover | 7 | 5 | 1 |
 | QUE | 4.11 Queue panel | Pinning, list, remove, reorder (drag and drop, keyboard), shuffle, repeat, save as playlist, clear | 18 | 16 | 5 |
 | PLS | 4.12 Playlists | Playlists chip, playlists as tiles, random playlist, playing / queueing / deleting a playlist, playlist popup, favourite library playlist | 13 | 10 | 3 |
-| SET | 4.13 Settings panel | Panel, chip switches, cover size, design, library settings | 9 | 9 | 1 |
+| SET | 4.13 Settings panel | Panel, chip switches, cover size, design, split artist names, library settings | 10 | 9 | 1 |
 | ABT | 4.14 About popup | Content, statistics, versions, update check | 6 | 6 | 1 |
 | ERR | 4.15 Error handling | Failed requests in the popup, expected failures not shown, request headers | 10 | 2 | 2 |
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo, covers that are not square | 5 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
-| | | **Total** | **200** | **128** | **49** |
+| | | **Total** | **202** | **128** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -173,6 +173,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 |---|---|---|---|---|---|
 | ART-05 | Several artists (comma), track artists | App defaults; album artist "Harold Budd ,Brian Eno, Earth"; click "Brian Eno" in the tile, switch Album and Composer on, then click "Harold Budd" in the album popup; mock state `songArtists`: track 2 of TD-ALB-LIB by "Harold Budd, Brian Eno"; click a track artist in the album popup, the playlist popup (TD-PL), the queue and the player bar | Tile and popup: one link per artist (trimmed, separated by ", "), none for the whole name. A click closes the popup and searches the artist once per source with only the search area Artist on (stored, also after Album and Composer were switched on again); no composer request. Track artists get the same links: album popup (when not the album artist), playlist popup (`text2` before " • "), queue ("artist – album"), player bar (`title2` = `artist`); a click plays nothing and moves no queue entry | – | – |
 | ART-06 | Album artist link: same as a typed search | All view; click the artist of TD-ALB-LIB in its tile; then search the name by typing; then click the artist link in its album popup | Tile button "Search for <artist> in the artists"; the name in the search field, only the search area Artist on, one search per source, no artist menu; status line and grid (tiles, group lines) the same as for the typed search and the popup link; the popup closes, page scrolled to the top | read | local |
+| ART-07 | Separators between artists | Album artists with "feat.", "Feat", "ft.", "FEATURING", "vs.", "versus", " & ", " + ", "and", "with", "x", ";", " / ", "(feat. …)", ", feat."; names with "&", "+" or "/" without spaces, "Little Feat", words containing "and", "with", "x" or "feat", "(UK)" | One link per artist, the separator stays as text (comma and semicolon with one space, brackets around "feat. …" or "with …" left out); the other names stay one button for the whole name | – | – |
 
 ### 4.7 Album popup (POP)
 
@@ -315,6 +316,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | SET-07 | Invalid stored values | localStorage `theme=x`, `tile=x` | System design and size M | read | – |
 | SET-08 | Library settings | Connect with TD-SET | Section "Music Library Settings": network shares (description, "None" when empty), "Optimize artwork" and "Server mode" as On / Off; rows without a value left out | read (part) | – |
 | SET-09 | Version in the panel footer | Open the panel | "About" button with "v" + `APP.version` | read | – |
+| SET-10 | Split artist names | Section "Display"; album artist "Harold Budd, Brian Eno feat. Earth", queue open; switch "Split artist names" off, click the artist in the album popup, switch it on and off again, reload | On by default. Off: one link for the whole name in the tile, queue, player bar and album popup, at once and without a request; a click searches the whole name. On: one link per artist again. Stored as `splitartists` | – | – |
 
 ### 4.14 About popup (ABT)
 

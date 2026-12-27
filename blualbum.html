@@ -2053,7 +2053,7 @@ dialog * {
     <h3 class="ovl">Music sources</h3>
     <div id="srcl" role="group" aria-label="Music sources"></div>
   </section>
-  <!-- Display: cover size, design -->
+  <!-- Display: cover size, design, one link per artist -->
   <section id="display">
     <h3 class="ovl">Display</h3>
     <div class="srow"><span>Cover size</span>
@@ -2070,6 +2070,7 @@ dialog * {
       <button type="button" data-theme="dark" title="Night" aria-label="Night"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       </div>
     </div>
+    <div class="srow"><span>Split artist names</span><button type="button" id="ssw" class="sw" role="switch" aria-checked="true" aria-label="Split artist names, one link per artist" title="One link per artist: “A, B feat. C” becomes three links"></button></div>
   </section>
   <!-- Filter chips: one switch per chip group, in the order of the chip row -->
   <section id="chips" role="group" aria-labelledby="chipsh">
@@ -2391,9 +2392,12 @@ let viewList = [], viewTail = [], viewText = "", viewSort = "", sortBy = store.g
 let sources = [], srcs = [], epoch = 0;
 // Album grid: the rendered window (render(), layoutGrid(); null = empty grid), the frame of a pending layout, the
 // observers that load the covers and mark cut lines
+// (win.years: the tiles show the year in front of the artist)
 let win = null, winFrame = 0, coverObs = null, cutObs = null;
 // Grid covers: size of the shown tiles (gridCoverPx()), covers waiting to be asked, asked covers (img -> AbortController)
 let coverPx = COVER_MAX, coverWait = new Set(), coverBusy = new Map();
+// One link per artist of an artist name (switch in the settings, stored), see artistParts()
+let splitArtists = true;
 // Playlists. playlistsKey: browse key of the BluOS playlists ("" if the player has none), plSeq: request counter,
 // plBtn: the Playlists chip (re-added after the genre chips are rebuilt), plCount: number for the stats (null = unknown),
 // playlists: tiles like albums (toAlbum() + pl: true), the BluOS playlists first, then the library playlists of the
@@ -3113,16 +3117,45 @@ async function loadDecade(dec, btn) {
     viewFailed(key, mine, e);
   }
 }
-// The artists of an album artist: a comma separates several artists (e.g. "Harold Budd, Brian Eno").
-const artistNames = (s) => s.split(",").map((p) => p.trim()).filter(Boolean);
-// Artist links (album popup, grid tile with several artists, track lists, queue, player bar): one link per artist
-// that searches the artist (searchArtist()), separated by ", ".
-const artistTitle = (n) => "Search for " + n + " in the artists";
-function artistLinks(name, cls = "") {
-  return artistNames(name).flatMap((n, i) => {
-    const b = el("button", { className: cls, title: artistTitle(n), onclick: () => searchArtist(n) }, n);
-    return i ? [", ", b] : [b];
+// Separators between the artists of a name: comma, semicolon, " / ", " & ", " + " and the words and, with, x, feat., ft.,
+// featuring, vs., versus, also in brackets ("A (feat. B)"). Band names are split as well ("Simon & Garfunkel"): the switch in the
+// settings is for that.
+const ARTIST_SEP = /([,;]|\s[([]?(?:(?:feat|ft|vs)\.|(?:feat|ft|featuring|vs|versus|with|and|x|[&+/])(?=\s)))/i;
+// The artists of a name as [separator, artist] pairs, the first separator is "" (e.g. "A ,B (feat. C)": ["", "A"],
+// [", ", "B"], [" feat. ", "C"]); the whole name when the names are not split (settings).
+function artistParts(name) {
+  if (!splitArtists) return [["", name]];
+  const parts = [];
+  let sep = "";
+  name.split(ARTIST_SEP).forEach((p, i) => {
+    p = p.trim();
+    if (i % 2) sep = /^[,;]$/.test(p) ? p + " " : " " + p.replace(/^[([]/, "") + " ";
+    else {
+      if (/^[^([]*[)\]]$/.test(p)) p = p.slice(0, -1).trim(); // the end of "(feat. …)"
+      if (p) parts.push([parts.length ? sep : "", p]);
+    }
   });
+  return parts;
+}
+// Artist links (album popup, grid tile with several artists, track lists, queue, player bar): one link per artist
+// that searches the artist (searchArtist()), the separators as text between them. The element keeps the whole name,
+// so redrawArtists() can build the links again.
+const artistTitle = (n) => "Search for " + n + " in the artists";
+function artistLinks(name, cls) {
+  const e = el("span", { className: "as" }, ...artistParts(name).flatMap(([sep, n]) =>
+    [sep, el("button", { className: cls, title: artistTitle(n), onclick: () => searchArtist(n) }, n)]));
+  Object.assign(e.dataset, { name, cls });
+  return e;
+}
+// Splitting switched on or off: builds the artist lines of the grid and every other artist link on the page again.
+function redrawArtists() {
+  win?.els.forEach((e, i) => {
+    const a = win.items[i], old = e.querySelector(".ar");
+    if (!old) return; // group line, random tile, playlist
+    cutObs.unobserve(old.firstChild);
+    old.replaceWith(artistLine(a, win.years));
+  });
+  document.querySelectorAll(".as").forEach((e) => e.closest("#grid") || e.replaceWith(artistLinks(e.dataset.name, e.dataset.cls)));
 }
 // Clicking an artist: the search for the name in the search area Artist only, like a typed search (album and track
 // artists, grouped; so it also finds the albums the artist shares with others); Album and Composer are switched off.
@@ -3202,7 +3235,7 @@ function render(list, noRandom, years = false) {
     e.setAttribute("aria-setsize", items.length);
     return e;
   };
-  win = { items, build, els: new Map(), first: 0, end: 0, cols: 0, pitch: 0, linePitch: 0, rows: [], tops: [0], wt: 0, anchor: -1, anchorPart: 0, anchorTop: NaN };
+  win = { items, build, years, els: new Map(), first: 0, end: 0, cols: 0, pitch: 0, linePitch: 0, rows: [], tops: [0], wt: 0, anchor: -1, anchorPart: 0, anchorTop: NaN };
   if ($("#grid").getBoundingClientRect().top < 0) scrollTo(0, 0);
   layoutGrid();
 }
@@ -3373,6 +3406,14 @@ const tile = (cover, buttons, ...lines) => el("div", { className: "item" }, el("
 // Round buttons on a cover: play, add to the end of the queue.
 const playBtn = (label, onclick) => el("button", { className: "play", innerHTML: ICON_PLAY, "aria-label": label, onclick });
 const addBtn = (label, title, onclick) => el("button", { className: "play addq", innerHTML: ICON_ADD, "aria-label": label, title, onclick });
+// The artist line of an album tile: a button for the whole line, or one link per artist when there are several.
+// year: the album's year in front of the artist (album artist and year sort orders, see tileYears()), in the line's grey.
+function artistLine(a, year) {
+  const pre = year && a.y ? a.y + " · " : "";
+  return artistParts(a.a).length > 1
+    ? el("div", { className: "card static ar" }, mqLine(cutObs, "span", pre, artistLinks(a.a, "al")))
+    : el("button", { className: "card ar", "aria-label": artistTitle(a.a), onclick: () => searchArtist(a.a) }, mqLine(cutObs, "span", pre, a.a));
+}
 // One grid tile: cover (opens details) with play / add-to-queue buttons and the heart, title, artist link
 // (a BluOS playlist: delete button instead of the heart; a playlist: the line "Playlist" instead of the artist).
 // year: the album's year in front of the artist.
@@ -3401,18 +3442,11 @@ function albumTile(a, year) {
   }
   // Title and artist: one line each, text (or the artist links) in a .mq span that fitLines() scrolls
   const line = (tag, ...content) => mqLine(cutObs, tag, ...content);
-  let ab;
-  // Year in front of the artist (year: album artist and year sort orders, see tileYears()), in the line's grey
-  const pre = year && a.y ? [a.y + " · "] : [];
-  if (a.pl) ab = el("div", { className: "card static" }, line("span", "Playlist"));
-  // Several artists: one link each in the artist line
-  else if (artistNames(a.a).length > 1) ab = el("div", { className: "card static ar" }, line("span", ...pre, ...artistLinks(a.a, "al")));
-  else ab = el("button", { className: "card ar", "aria-label": artistTitle(a.a), onclick: () => searchArtist(a.a) }, line("span", ...pre, a.a));
   const item = tile(
     el("button", { className: "card", "aria-label": a.t + " \u2013 Details", onclick: () => openAlbum(a) }, cov),
     buttons,
     el("button", { className: "card", onclick: () => openAlbum(a) }, line("b", a.t)),
-    ab
+    a.pl ? el("div", { className: "card static" }, line("span", "Playlist")) : artistLine(a, year)
   );
   fitLines(item);
   return item;
@@ -3533,7 +3567,7 @@ async function openAlbum(a) {
   $("#dt").textContent = a.t;
   const da = $("#da");
   da.textContent = a.pl ? "Playlist" : "";
-  if (!a.pl) da.append(...artistLinks(a.a, "lnk"));
+  if (!a.pl) da.append(artistLinks(a.a, "lnk"));
   // Year (albumDetails()) on its own line below the artist; then number of discs (only when several) and total playing time
   $("#dlen").textContent = "";
   albumDetails([]);
@@ -3613,7 +3647,7 @@ const totalSecs = (tracks) => tracks.reduce((t, i) => t + (+attr(i, "duration") 
 function trackItem(i, { num, title, artist = "", album = "" }) {
   const secs = +attr(i, "duration"), url = attr(i, "autoplayURL") || attr(i, "playURL");
   const t = el("span", { className: "tt" }, title);
-  if (artist || album) t.append(el("small", { className: "ta" }, ...(artist ? artistLinks(artist, "al") : []), artist && album ? " • " : "", album));
+  if (artist || album) t.append(el("small", { className: "ta" }, artist ? artistLinks(artist, "al") : "", artist && album ? " • " : "", album));
   return el("li", { className: "tr" },
     el("button", { className: "tp", "aria-label": "Play " + title, onclick: () => cmd(url, "Track started") }),
     el("span", { className: "tn" }, num), t, el("i", {}, secs ? fmtTime(secs) : ""));
@@ -3830,7 +3864,7 @@ async function loadQueue() {
       // Position from the row, not from this answer: a move renumbers the rows before the queue is reloaded
       const it = el("button", { className: "it", "aria-label": "Play " + title, onclick: () => Date.now() - qDragEnd > 300 && xml("/Play?id=" + li.dataset.id) });
       li.append(it, el("span", { className: "qn" }, String(+id + 1)),
-        el("div", { className: "qt" }, mqLine(qCutObs, "b", title), mqLine(qCutObs, "span", ...(art ? artistLinks(art, "al") : []), art && alb ? " \u2013 " : "", alb)));
+        el("div", { className: "qt" }, mqLine(qCutObs, "b", title), mqLine(qCutObs, "span", art ? artistLinks(art, "al") : "", art && alb ? " \u2013 " : "", alb)));
       // A cut title or "artist \u2013 album" scrolls while the row is hovered or focused
       fitLines(li);
       // Track length (<time> is in seconds; not every source provides it)
@@ -4103,7 +4137,7 @@ function showNow(d) {
     nt2.dataset.k = nk;
     const isArtist = t2 === g("artist"), named = isArtist && t3 === g("album");
     const cn = (w) => named ? w : "", nv = (...c) => el("span", { className: "nv" }, ...c);
-    const by = t2 ? [cn("by "), nv(...(isArtist ? artistLinks(t2, "al") : [t2]))] : [];
+    const by = t2 ? [cn("by "), nv(isArtist ? artistLinks(t2, "al") : t2)] : [];
     const from = t3 ? [t2 ? named ? cn(" from ") : " \u2013 " : cn("from "), nv(t3)] : [];
     nt2.replaceChildren(...by, ...from);
     $("#ft2").replaceChildren(...(t2 ? [cn("by "), nv(t2)] : []));
@@ -4832,6 +4866,11 @@ bindSwitch("#dsw", "decadechips", (on) => {
   document.body.classList.toggle("nodc", !on);
   if (on) decadeChips();
 }, false);
+// One link per artist: on by default
+bindSwitch("#ssw", "splitartists", (on) => {
+  splitArtists = on;
+  redrawArtists();
+});
 // Remove values stored by older versions: local favourites (now on the player only), the former
 // single-source choice (now one switch per source), the genre map of the former genre crawl and the former
 // switch of the playlist chips (the Playlists chip is always shown).

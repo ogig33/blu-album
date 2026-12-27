@@ -2360,6 +2360,52 @@ test(
   { appDefaults: true, needs: ["queue"], desktop: true },
 );
 
+// ART-07: words and other characters between artists separate them as well; other names stay whole
+test("ART-07 separators: feat., ft., featuring, vs., and, &, with, x, +, semicolon, slash, brackets; other names stay whole", async (t) => {
+  await t.all();
+  // Artist name -> [artist line, links]; one link: the whole line is the button
+  const cases = [
+    ["Budd feat. Eno", "Budd feat. Eno", ["Budd", "Eno"]],
+    ["Budd Feat Eno", "Budd Feat Eno", ["Budd", "Eno"]],
+    ["Budd ft. Eno", "Budd ft. Eno", ["Budd", "Eno"]],
+    ["Budd FEATURING Eno", "Budd FEATURING Eno", ["Budd", "Eno"]],
+    ["Budd vs. Eno", "Budd vs. Eno", ["Budd", "Eno"]],
+    ["Budd versus Eno", "Budd versus Eno", ["Budd", "Eno"]],
+    ["Budd;Eno", "Budd; Eno", ["Budd", "Eno"]],
+    ["Budd / Eno", "Budd / Eno", ["Budd", "Eno"]],
+    ["Budd (feat. Eno, Earth)", "Budd feat. Eno, Earth", ["Budd", "Eno", "Earth"]],
+    ["Budd, feat. Eno (UK)", "Budd feat. Eno (UK)", ["Budd", "Eno (UK)"]],
+    ["Budd & Eno", "Budd & Eno", ["Budd", "Eno"]],
+    ["Budd and Eno", "Budd and Eno", ["Budd", "Eno"]],
+    ["Budd With Eno", "Budd With Eno", ["Budd", "Eno"]],
+    ["Budd x Eno", "Budd x Eno", ["Budd", "Eno"]],
+    ["Budd + Eno", "Budd + Eno", ["Budd", "Eno"]],
+    ["Budd & feat. Eno", "Budd feat. Eno", ["Budd", "Eno"]],
+    ["Budd, Eno, and Earth", "Budd, Eno and Earth", ["Budd", "Eno", "Earth"]],
+    ["Budd (with Eno)", "Budd with Eno", ["Budd", "Eno"]],
+    ...["R&B Allstars", "Andy Withers", "Xavier Max", "Blink+", "AC/DC", "Little Feat", "Defeater", "Eno (UK)"].map(
+      (n) => [n, n, []],
+    ),
+  ];
+  // One at a time: the grid renders only the rows near the screen (phones: few tiles)
+  const got = await t.page.evaluate(
+    (names) =>
+      names.flatMap((a) => {
+        render([{ ...shown[0], a }], true);
+        return [...document.querySelectorAll("#grid .item .card.ar")].map((e) => [
+          e.textContent,
+          [...e.querySelectorAll("button")].map((b) => b.textContent),
+        ]);
+      }),
+    cases.map((c) => c[0]),
+  );
+  eq(
+    got,
+    cases.map((c) => c.slice(1)),
+    "artist line and links per name",
+  );
+});
+
 // ---------- 4.7 Album popup (POP) ----------
 test("POP-01 popup opens from cover and title: details, source line, loading text", async (t) => {
   t.player.state.overrides.push({ match: /MG\/LocalMusic-Album/, delay: 800 });
@@ -5361,6 +5407,59 @@ test(
     eq(await t.page.getAttribute('#sizes [data-size="m"]', "aria-pressed"), "true", "size segment");
   },
   { ...R, connect: false, storage: { theme: "x", tile: "x" } },
+);
+
+test(
+  "SET-10 split artist names: on by default; off: one link for the whole name everywhere, at once and stored",
+  async (t) => {
+    const name = "Harold Budd, Brian Eno feat. Earth";
+    const all = ["Harold Budd", "Brian Eno", "Earth"];
+    t.player.state.songArtists = { [TD.SONG_TITLES[1]]: name };
+    await t.all();
+    await t.openQueue();
+    await t.page.evaluate((m) => {
+      shown[0].a = m;
+      render(shown, true);
+    }, name);
+    const links = (sel) => t.page.$$eval(sel, (b) => b.map((x) => x.textContent));
+    const row = "#grid .item:first-child .card.ar";
+    const first = "#qlist li:first-child .qt .al";
+    const queue = await links("#qlist .qt .al");
+    const line = await t.page.textContent("#qlist li:first-child .qt > span");
+    eq(await links(row + " button"), all, "split by default");
+    const toggle = async () => {
+      await t.openPanel();
+      await t.page.click("#ssw");
+      await t.page.click("#sclose");
+    };
+    const reqs = t.reqs(/^\/(Playlist|Browse|library)/).length;
+    await toggle();
+    eq(await t.page.getAttribute("#ssw", "aria-checked"), "false", "switched off");
+    eq(await links("button" + row.replace("#grid .item:first-child ", "")).then((x) => x[0]), name, "tile: one button");
+    eq(await links(row + " button"), [], "tile: no single links");
+    eq((await links(first)).length, 1, "queue: one link");
+    eq(await t.page.textContent("#qlist li:first-child .qt > span"), line, "queue: same line");
+    eq(await links("#nt2 .al"), [t.st("title2")], "player bar: one link");
+    eq(t.reqs(/^\/(Playlist|Browse|library)/).length, reqs, "nothing read again");
+    // Album popup and the search for the whole name
+    await t.page.evaluate(() => openAlbum(shown[0]));
+    await t.page.waitForSelector("#tracks .ta .al");
+    eq(await links("#da button"), [name], "popup: one link");
+    await t.page.click("#da button");
+    await t.waitMsg(`“${name}”`);
+    eq(await t.page.inputValue("#q"), name, "searches the whole name");
+    await t.page.press("#q", "Escape");
+    await t.waitMsg(/^\d+ albums?/);
+    // On again: the links are back at once
+    await toggle();
+    eq(await links("#qlist .qt .al"), queue, "queue: links back");
+    ok((await t.page.$$(`#grid .card.ar button:text-is("Earth")`)).length > 0, "tile: links back");
+    // Stored across a reload
+    await toggle();
+    await t.reload();
+    eq(await t.page.getAttribute("#ssw", "aria-checked"), "false", "remembered");
+  },
+  { needs: ["queue"], desktop: true },
 );
 
 test(
