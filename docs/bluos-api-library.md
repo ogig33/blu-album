@@ -1,6 +1,6 @@
 # BluOS API – library tree
 
-How the answers of the [library functions](bluos-api.md#11-library-functions) (`GET /library/v1/…`) lead to each other (`LocalMusic` or a USB drive). Parameters, answers and limits in detail: [`bluos-api.md`](bluos-api.md#11-library-functions), chapter 11. The same library through `/Browse`: [`bluos-api-browse.md`](bluos-api-browse.md).
+How the answers of the [library functions](bluos-api.md#12-library-functions) (`GET /library/v1/…`) lead to each other (`LocalMusic` or a USB drive). Parameters, answers and limits in detail: [`bluos-api.md`](bluos-api.md#12-library-functions), chapter 12. The same library through `/Browse`: [`bluos-api-browse.md`](bluos-api-browse.md).
 
 - **Box:** one form of answer, named by what it lists, with its endpoint (below `/library/v1`) and, in italics, its elements: `›` = child element, `(…)` = attributes. The root of every answer also carries `id`, `service` and the parameters of the request; `composer`, `discno`, `albumartist` and `compilation` come only with their tags.
 - **Arrow:** the next request with its filter; its parameters take the **values** of elements of the previous answer (URL-encoded), e.g. `artist=` the text of `<art>`. Unlike `/Browse` there are no keys: the client builds every request. Each request also carries `service`.
@@ -75,7 +75,7 @@ flowchart TB
   sgt -->|"fn=fn"| img
 ```
 
-- **Further filters:** `quality` (`hr`, `cd`, `mqa`) and `genre` also narrow the albums of `artist`, `recent` and `category=FAVOURITES` (see chapter 11); not drawn as arrows. Alone, `quality` and `genre` answer empty.
+- **Further filters:** `quality` (`hr`, `cd`, `mqa`) and `genre` also narrow the albums of `artist`, `recent` and `category=FAVOURITES` (see chapter 12); not drawn as arrows. Alone, `quality` and `genre` answer empty.
 - **Decade index:** the end of its path: no parameter lists the albums of a decade; their years come from `date` in the section lists.
 - **Search result:** an album hit may carry the track artist in `art` instead of the album artist.
 - **Paging:** `nextlink` is the full URL of the next page, invoked as it is.

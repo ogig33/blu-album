@@ -8,20 +8,21 @@ All known BluOS HTTP endpoints by category: the official *BluOS Custom Integrati
 ## Table of contents
 
 1. [Basics](#1-basics)
-2. [Status](#2-status)
-3. [Volume](#3-volume)
-4. [Playback control](#4-playback-control)
-5. [Queue](#5-queue)
-6. [BluOS playlists](#6-bluos-playlists)
-7. [Presets](#7-presets)
-8. [Browse and search](#8-browse-and-search)
-9. [Favourites](#9-favourites)
-10. [Service functions](#10-service-functions)
-11. [Library functions](#11-library-functions)
-12. [Player grouping](#12-player-grouping)
-13. [System](#13-system)
-14. [BluOS Controller UI](#14-bluos-controller-ui)
-15. [MCP server](#15-mcp-server)
+2. [Discovery](#2-discovery)
+3. [Status](#3-status)
+4. [Volume](#4-volume)
+5. [Playback control](#5-playback-control)
+6. [Queue](#6-queue)
+7. [BluOS playlists](#7-bluos-playlists)
+8. [Presets](#8-presets)
+9. [Browse and search](#9-browse-and-search)
+10. [Favourites](#10-favourites)
+11. [Service functions](#11-service-functions)
+12. [Library functions](#12-library-functions)
+13. [Player grouping](#13-player-grouping)
+14. [System](#14-system)
+15. [BluOS Controller UI](#15-bluos-controller-ui)
+16. [MCP server](#16-mcp-server)
 
 ---
 
@@ -30,7 +31,7 @@ All known BluOS HTTP endpoints by category: the official *BluOS Custom Integrati
 - **Requests:** `http://<player>:11000/Volume?level=20`; parameters are URL-encoded (UTF-8). The HTTP method is given at each endpoint. Answers are UTF-8 XML unless the endpoint says otherwise.
 - **Port:** 11000 is the control API of every player. Endpoints on another port (80: web pages of the player; 11004: library server) show it in their request line. Port 11004 sends no CORS headers (11000 sends `Access-Control-Allow-Origin: *`). 11001 is the target of the [`/Settings`](#get-settings) redirect.
 - **TLS:** 11005 answers the API of port 11000 over HTTPS, 443 the web pages of port 80; 11007 is a further TLS port (purpose unknown). The certificate is self-signed (`CN=BluOS Authorization`); [`/cert-bootstrap/manifest`](#get-cert-bootstrapmanifest) lists the TLS ports.
-- **Discovery:** players announce the mDNS (Bonjour) service `_musc._tcp` on port 11000; TXT record keys `model` (model code), `version` (BluOS version), `mac`, `zs` (purpose unknown). They also answer LSDP queries, see [Discovery with LSDP](#discovery-with-lsdp).
+- **Player address:** the players of the local network are found with mDNS or LSDP, see [Discovery](#2-discovery).
 - **Unknown paths:** HTTP 404 with the text `404 page not found` (`text/plain`). Paths are case-sensitive.
 - **No JSON:** `Accept: application/json`, `format=json` or a `.json` suffix do not change an XML answer; the few JSON answers are marked at their endpoint.
 - **Errors:** HTTP errors or an `<error>` root element (one `<message>`, zero or more `<detail>`) instead of the expected root; check the root element name.
@@ -41,7 +42,38 @@ All known BluOS HTTP endpoints by category: the official *BluOS Custom Integrati
 - **Grouped players:** most requests to a secondary player (status, playback, queue, browse) are proxied to the primary.
 - **Notation:** response examples are shortened, well-formed XML; `<!-- … -->` and `…` mark left-out parts. In request lines `<…>` stands for a value to fill in.
 
-### Discovery with LSDP
+---
+
+## 2. Discovery
+
+Find the players of the local network with mDNS or LSDP; both give name, address, port, model and BluOS version.
+
+| | [mDNS (Bonjour)](#mdns-bonjour) | [LSDP](#lsdp) |
+|---|---|---|
+| Transport | multicast, UDP port 5353 | broadcast, UDP port 11430 |
+| Player | service `_musc._tcp` | class `0001` |
+| Name | name of the service | TXT key `name` |
+| Address | host name of the service | IP address in the announcement |
+| Port of the control API | port of the service (`11000`) | TXT key `port` (`11000`) |
+| `model`, `version` | TXT keys | TXT keys |
+| MAC address | TXT key `mac` | node id |
+| `zs` (purpose unknown) | TXT key | TXT key |
+
+### mDNS (Bonjour)
+
+Browse for `_musc._tcp` in the domain `local`, then resolve the service, e.g. on macOS:
+
+```
+dns-sd -B _musc._tcp local.
+dns-sd -L "Living Room" _musc._tcp local.
+```
+
+```
+Living\032Room._musc._tcp.local. can be reached at LIVINGROOM.local.:11000
+ model=N331 version=4.18.26 mac=9056829F0278 zs=0
+```
+
+### LSDP
 
 UDP broadcast on port 11430. A client sends the query to the broadcast address of its network, from port 11430; the player answers within about a second with an announcement. The client also receives its own query (type `Q`): ignore it.
 
@@ -59,11 +91,11 @@ UDP broadcast on port 11430. A client sends the query to the broadcast address o
 | Class | TXT keys | Meaning |
 |---|---|---|
 | `0001` | `name`, `port` (`11000`), `model`, `version`, `zs` | player with its control API |
-| `0004` | `name`, `port` (`11431`) | purpose unknown |
+| `0004` | `name`, `port` (`11431`) | purpose unknown; the same port as the mDNS service `_sovi-mfg._tcp` |
 
 ---
 
-## 2. Status
+## 3. Status
 
 Playback, volume and grouping state of the player, with long polling.
 
@@ -151,7 +183,7 @@ GET /Status?timeout=<seconds>&etag=<etag>
 | `battery` (`level`, `charging`, `icon`) | players with a battery |
 | `alarmsecondsremaining` | seconds left of a playing alarm |
 | `indexing` | `0`; during a library rescan the number of files read so far (in steps of 500) |
-| `mid` | version of the library index (= `id` of the library in [`/library/v1`](#11-library-functions) answers); changes with it: when a rescan ends and with every favourite added or removed; the library's also while a USB drive, radio or an input plays |
+| `mid` | version of the library index (= `id` of the library in [`/library/v1`](#12-library-functions) answers); changes with it: when a rescan ends and with every favourite added or removed; the library's also while a USB drive, radio or an input plays |
 | `notifyurl`, `canMovePlayback`, `mode`, `sid`, `cursor`, `settingsGroupId` | further elements; `settingsGroupId` empty, purpose unknown |
 
 **Notes**
@@ -220,7 +252,7 @@ GET /SyncStatus?timeout=<seconds>&etag=<etag>
 
 ---
 
-## 3. Volume
+## 4. Volume
 
 Volume level, dB steps and mute of the player or the group.
 
@@ -264,7 +296,7 @@ GET /Volume?level=<0–100>&abs_db=<dB>&db=<±dB>&mute=<0|1>&tell_slaves=<0|1>&t
 
 ---
 
-## 4. Playback control
+## 5. Playback control
 
 Play, pause, seek, skip, repeat and shuffle of the current source.
 
@@ -555,7 +587,7 @@ No parameters.
 
 ---
 
-## 5. Queue
+## 6. Queue
 
 List and change the queue the player plays from.
 
@@ -686,7 +718,7 @@ GET /Playlist?start=<first>&end=<last>&length=1
 
 ---
 
-## 6. BluOS playlists
+## 7. BluOS playlists
 
 Save, fill, load and delete the playlists stored in the player (service `BluOS`).
 
@@ -696,9 +728,9 @@ Save, fill, load and delete the playlists stored in the player (service `BluOS`)
 | `GET /AddToPlaylistOptions` | choices for adding an album or a song to a BluOS playlist | | ✓ |
 | `GET /Load` | load a BluOS playlist (or a service playlist) | | ✓ |
 | `GET /Save` | save the queue as a playlist | ✓ | ✓ |
-| [`GET /Delete`](#get-delete) | delete a BluOS playlist (see [Queue](#5-queue)) | | ✓ |
-| [`GET /Playlists`](#get-playlists) | list the BluOS playlists (see [Service functions](#10-service-functions)) | | ✓ |
-| [`GET /Songs`](#get-songs) | tracks of a BluOS playlist (see [Service functions](#10-service-functions)) | | ✓ |
+| [`GET /Delete`](#get-delete) | delete a BluOS playlist (see [Queue](#6-queue)) | | ✓ |
+| [`GET /Playlists`](#get-playlists) | list the BluOS playlists (see [Service functions](#11-service-functions)) | | ✓ |
+| [`GET /Songs`](#get-songs) | tracks of a BluOS playlist (see [Service functions](#11-service-functions)) | | ✓ |
 
 ### `GET /AddToPlaylist`
 
@@ -842,7 +874,7 @@ GET /Save?name=<name>&service=BluOS&create=1
 
 ---
 
-## 7. Presets
+## 8. Presets
 
 Store, list and play presets (BluOS playlists, inputs and radio stations).
 
@@ -968,7 +1000,7 @@ The new preset list with a new `prid`, as [`/Presets`](#get-presets).
 
 ---
 
-## 8. Browse and search
+## 9. Browse and search
 
 Navigate the menus of all sources, get play URLs and context menus, and search.
 
@@ -1153,7 +1185,7 @@ GET /RadioBrowse?service=<service>&url=<url>&key=<key>&c=<category>&id=<station 
 
 ---
 
-## 9. Favourites
+## 10. Favourites
 
 Mark and unmark favourites of the library and of radio services.
 
@@ -1267,7 +1299,7 @@ Empty answer.
 
 ---
 
-## 10. Service functions
+## 11. Service functions
 
 Lists and cover art of every music service, answered by the service named in `service`.
 
@@ -1310,7 +1342,7 @@ GET /Genres?service=<svc>&…
 **Notes**
 
 - They appear in the keys of [`/Browse`](#get-browse) (e.g. `/Albums?service=Tidal&category=masters`).
-- For the library the answer after the redirect equals [`/library/v1/…`](#11-library-functions) on port 11000. Port 11004 sends no CORS headers: a browser page cannot read the answer of the redirect.
+- For the library the answer after the redirect equals [`/library/v1/…`](#12-library-functions) on port 11000. Port 11004 sends no CORS headers: a browser page cannot read the answer of the redirect.
 - Every service searches through `/Browse` with its `searchKey`.
 
 ### `GET /Artwork`
@@ -1442,7 +1474,7 @@ Without a login of the service: `<error service="Idagio"><message>logged out</me
 
 ---
 
-## 11. Library functions
+## 12. Library functions
 
 Lists and cover art of the local library and the USB drive, answered by the library server (`/library/v1`).
 
@@ -1462,7 +1494,7 @@ Lists and cover art of the local library and the USB drive, answered by the libr
 **Common to all endpoints**
 
 - `service`: `LocalMusic` (local library) or the id of the USB drive (e.g. `1A2B_3C4D`); other services answer `<error>no collection</error>`.
-- Answered on port 11000 and on port 11004 (target of the redirects of the [service functions](#10-service-functions)).
+- Answered on port 11000 and on port 11004 (target of the redirects of the [service functions](#11-service-functions)).
 - The root of every answer carries `id`, `service` and every parameter passed as attributes, also unknown ones (e.g. `extended="1"`).
 - `id` of the library is the version of the library index, the same in every answer: it changes when a rescan ends (also without changed files; the old value stays during the scan) and with every favourite added or removed. Compare it for equality only: the upper 16 bits count the favourite changes and start again at 0 after a rescan. USB: always `1`. The same value is `mid` of [`/Status`](#get-status).
 - Paging with `<nextlink>` (full URL of the next page).
@@ -1916,7 +1948,7 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 
 ---
 
-## 12. Player grouping
+## 13. Player grouping
 
 Group players; the primary player selects the source, secondary players follow.
 
@@ -2085,7 +2117,7 @@ POST /SlaveVolume?slave=<ip>:<port>   (JSON body {"db":<dB>})
 
 ---
 
-## 13. System
+## 14. System
 
 Settings, alarms, sleep timer, library index, diagnostics and the web pages of the player.
 
@@ -2695,7 +2727,7 @@ No parameters.
 **Notes**
 
 - "Reindex music collection" in `/Settings`; the rescan runs in the background.
-- Progress: `indexing` of [`/Status`](#get-status) counts the files read and is `0` again at the end; then the library `id` changes (see [Library functions](#11-library-functions)).
+- Progress: `indexing` of [`/Status`](#get-status) counts the files read and is `0` again at the end; then the library `id` changes (see [Library functions](#12-library-functions)).
 - With new or changed files the count may stand still for minutes before the end, and library requests may answer late meanwhile.
 - After the end, album keys of [`/Browse`](#get-browse) may answer an empty menu for a few minutes.
 
@@ -3311,7 +3343,7 @@ HTML page (web app "BluOS", the script loads the content).
 
 ---
 
-## 14. BluOS Controller UI
+## 15. BluOS Controller UI
 
 Ready-made screens and menus of the BluOS Controller (BluOS 4), whose entries carry the player requests they send.
 
@@ -4171,7 +4203,7 @@ Parameters not known.
 
 ---
 
-## 15. MCP server
+## 16. MCP server
 
 Model Context Protocol server of the player: AI assistants read the player state and control playback, queue, presets and search through tools.
 
