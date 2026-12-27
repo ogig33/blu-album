@@ -6,6 +6,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Artist links: names are also split at "&", "+", "and", "with", "x", "feat.", "featuring", "vs.", ";" and " / "; the new setting "Split artist names" switches the split off.
 - Fix: an artist link shows the same albums as the artist search, samplers with all their tracks.
 - Queue: long titles and albums scroll while the row is hovered, like the titles in the album grid.
+- Queue panel: drag its left edge to change the width (double-click resets it).
 - Filter button: with the chip row scrolled away, a click jumps back to the top.
 - Fix: covers that are not square are shown whole instead of cut off; in the album popup and the full screen without bands beside them.
 - Fix: covers that are not square are no longer stretched in large grid tiles.

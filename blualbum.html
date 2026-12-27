@@ -97,6 +97,8 @@
   /* safe areas left / right (camera housing of a phone in landscape); bottom is used where it applies */
   --sl:env(safe-area-inset-left, 0px);
   --sr:env(safe-area-inset-right, 0px);
+  /* width of the queue panel on wide screens, changed by dragging its left edge (qWidth()) */
+  --qw:360px;
   --dis:.4;
   --t-fast:.15s;
   --t-base:.25s;
@@ -290,14 +292,81 @@ header .logo {
 }
 /* Pinned queue: on wide screens the content makes room for the panel instead of being covered. */
 @media (min-width: 800px) {
+  #qside {
+    width: calc(min(var(--qw), 50vw) + var(--sr));
+  }
   body.qpin #az,
   body.qpin #grid {
-    margin-right: calc(360px + var(--sr));
+    margin-right: calc(min(var(--qw), 50vw) + var(--sr));
   }
   /* the status line keeps the grid's side padding as its margin: its fine line ends where the grid's lines end */
   body.qpin #stl {
-    margin-right: calc(374px + var(--sr));
+    margin-right: calc(min(var(--qw), 50vw) + 14px + var(--sr));
   }
+}
+/* Left edge of the queue panel: drag to change its width (wide screens only). The line shows on hover, focus and
+   while dragging; touch screens have no hover: a short line is always there, the area to grab is wider. */
+#qgrip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#qgrip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 3px;
+  background: var(--dim);
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+#qgrip:focus-visible {
+  outline: none;
+}
+#qgrip:focus-visible::after,
+body.qsize #qgrip::after {
+  background: var(--acc);
+  opacity: 1;
+}
+@media (hover: hover) {
+  #qgrip:hover::after {
+    opacity: 1;
+  }
+}
+@media (any-pointer: coarse) {
+  #qgrip {
+    left: -16px;
+    width: 20px;
+  }
+}
+@media (hover: none) {
+  #qgrip::after {
+    top: calc(50% - 20px);
+    bottom: calc(50% - 20px);
+    border-radius: var(--r-pill);
+    opacity: 1;
+  }
+}
+@media (max-width: 799.98px) {
+  #qgrip {
+    display: none;
+  }
+}
+body.qsize,
+body.qsize * {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
 }
 /* Queue status bar: number of tracks and total time on the left, delete / save / clear on the right;
    sits flush on top of the page footer */
@@ -2025,6 +2094,7 @@ dialog * {
 </footer>
 <!-- Queue panel -->
 <aside id="qside" aria-label="Queue">
+  <div id="qgrip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Queue width" aria-controls="qside" title="Drag to change the width, double-click to reset"></div>
   <ol id="qlist"></ol>
   <div class="qf">
     <span id="qcount"></span>
@@ -2177,6 +2247,8 @@ const strokeIcon = (body, w = 2, more = "") => '<svg viewBox="0 0 24 24" aria-hi
 // Play / pause. The triangle sits slightly right of the middle so that it looks centred in a round button.
 const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>';
+// Width of the queue panel (px): narrowest, widest, default (as --qw in the CSS) and step of the arrow keys.
+const QUEUE_W = { min: 280, max: 600, std: 360, step: 20 };
 // Repeat states of the player (<repeat> in /Status, /Repeat?state=): icon and label.
 const REPEAT_PATH = '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>';
 const REPEAT = {
@@ -3977,6 +4049,55 @@ function qDrag(li) {
     document.addEventListener("pointercancel", end);
   });
 }
+// Width of the queue panel on wide screens (CSS: at most half the window). qWidthNow(): the width shown;
+// qWidth(w): sets and stores a width within QUEUE_W, the grid follows; without `w` only the values for screen
+// readers are updated (panel opened, window resized).
+const qWidthNow = () => $("#qside").offsetWidth - parseFloat(getComputedStyle($("#qside")).paddingRight);
+const qWidthMax = () => Math.min(QUEUE_W.max, Math.floor(innerWidth / 2));
+const qWidthFit = (w) => Math.round(Math.max(QUEUE_W.min, Math.min(qWidthMax(), w)));
+function qWidth(w) {
+  if (w) {
+    w = qWidthFit(w);
+    document.documentElement.style.setProperty("--qw", w + "px");
+    store.set("qwidth", w);
+  }
+  const g = $("#qgrip");
+  g.setAttribute("aria-valuemin", QUEUE_W.min);
+  g.setAttribute("aria-valuemax", qWidthMax());
+  g.setAttribute("aria-valuenow", Math.round(qWidthNow()));
+}
+// Left edge of the panel: while dragging only the panel changes its width (--qw on the panel itself), the grid follows
+// on release, so its tiles and covers are laid out once. Double-click: default width. Keyboard: arrow left / right,
+// Home (narrowest), End (widest).
+function qGrip() {
+  const g = $("#qgrip"), side = $("#qside");
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const x0 = e.clientX, w0 = qWidthNow(), ctl = new AbortController(), on = { signal: ctl.signal };
+    let w = 0;
+    g.setPointerCapture(e.pointerId);
+    document.body.classList.add("qsize");
+    g.addEventListener("pointermove", (ev) => {
+      if (!w && Math.abs(ev.clientX - x0) < 3) return;
+      w = qWidthFit(w0 + x0 - ev.clientX);
+      side.style.setProperty("--qw", w + "px");
+    }, on);
+    const end = (ev) => {
+      ctl.abort();
+      document.body.classList.remove("qsize");
+      side.style.removeProperty("--qw");
+      if (w && ev.type === "pointerup") qWidth(w);
+    };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => g.addEventListener(n, end, on));
+  });
+  g.addEventListener("dblclick", () => qWidth(QUEUE_W.std));
+  g.addEventListener("keydown", (e) => {
+    const w = { ArrowLeft: qWidthNow() + QUEUE_W.step, ArrowRight: qWidthNow() - QUEUE_W.step, Home: QUEUE_W.min, End: QUEUE_W.max }[e.key];
+    if (!w || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    qWidth(w);
+  });
+}
 // Publishes header / footer heights as CSS variables so the side panels fit between them.
 function setBars() {
   const r = document.documentElement.style;
@@ -3995,6 +4116,7 @@ function qpanel(open) {
   $("#qbtn").title = open ? "Unpin queue" : "Pin queue";
   if (open) {
     setBars();
+    qWidth();
     loadQueue();
   }
 }
@@ -4721,7 +4843,9 @@ $("#sk").onclick = () => xml("/Skip");
   });
 }
 addEventListener("resize", () => {
-  if (qOpen) setBars();
+  if (!qOpen) return;
+  setBars();
+  qWidth();
 });
 // Album grid: the rows near the screen while scrolling (once per frame); the rows and the covers in the size of the
 // tiles when the grid changes its size (cover size, window, pinned queue)
@@ -4897,7 +5021,10 @@ $("#fimg").addEventListener("error", (e) => {
   fitCover(e.target, false);
   ambient(null);
 });
-// Restore the pinned queue panel.
+// Restore the width of the queue panel (kept as stored, also when this window is too small for it) and the pinned panel.
+const qw = +store.get("qwidth");
+if (qw >= QUEUE_W.min && qw <= QUEUE_W.max) document.documentElement.style.setProperty("--qw", qw + "px");
+qGrip();
 if (store.get("qpin") === "1") qpanel(true);
 // Restore the last IP and open the settings panel so the user can connect.
 const saved = store.get("ip");

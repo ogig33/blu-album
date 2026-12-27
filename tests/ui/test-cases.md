@@ -25,7 +25,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
 | FTR | 4.9 Player footer | Now playing, quality tag, transport, progress, volume, listening mode, long polling | 21 | 11 | 4 |
 | FUL | 4.10 Full screen | Full-screen now playing view, background from the cover, full-size cover | 7 | 5 | 1 |
-| QUE | 4.11 Queue panel | Pinning, list, remove, reorder (drag and drop, keyboard), shuffle, repeat, save as playlist, clear | 18 | 16 | 5 |
+| QUE | 4.11 Queue panel | Pinning, width, list, remove, reorder (drag and drop, keyboard), shuffle, repeat, save as playlist, clear | 20 | 18 | 5 |
 | PLS | 4.12 Playlists | Playlists chip, playlists as tiles, random playlist, playing / queueing / deleting a playlist, playlist popup, favourite library playlist | 13 | 10 | 3 |
 | SET | 4.13 Settings panel | Panel, chip switches, cover size, design, split artist names, library settings | 10 | 9 | 1 |
 | ABT | 4.14 About popup | Content, statistics, versions, update check | 6 | 6 | 1 |
@@ -33,7 +33,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | SEC | 4.16 Security & robustness | Image URLs, blob covers, blocked storage, clean-up of old keys | 5 | 4 | 1 |
 | LAY | 4.17 Layout & accessibility | Contrast, horizontal scrolling, control names, keyboard, favicon, header logo, covers that are not square | 5 | 4 | 1 |
 | REG | 4.18 Regression & session | No playback on load, request budget, no JavaScript errors, long session without leaks | 4 | 3 | 3 |
-| | | **Total** | **202** | **128** | **49** |
+| | | **Total** | **204** | **130** | **49** |
 
 Test order across blocks: CON → SRC → CHP → GRD → FAV → ART → POP → SRH → FTR → FUL → QUE → PLS → SET → ABT → ERR → SEC → LAY → REG. A block only relies on blocks before it (e.g. FAV needs the grid, QUE needs the footer's long polling). `run.js` runs the tests in this order.
 
@@ -285,6 +285,8 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | QUE-19 | Reorder with the keyboard | Focus entry 1, Alt+↑, Alt+↓ | First entry: Alt+↑ sends nothing; Alt+↓ `/Move?new=1&old=0`, rows reordered, focus stays on the entry | write | local |
 | QUE-20 | Move not successful | Mock answers `/Move` with HTTP 500 | Popup "The player command did not succeed" with the `/Move` request; queue read again in the player's order | – | – |
 | QUE-21 | Long title and album | Mock queue whose first entry has a title and an album longer than the panel; hover the row, leave it; again with reduced motion | Title and "artist – album" one line each, cut lines fade out (`.cut`), short lines not cut; hover (after 300 ms) scrolls both cut lines, leaving stops it; reduced motion: no scrolling, full text as tooltip | – | – |
+| QUE-22 | Change the width by dragging | Drag the left edge of the panel by 100 px to the left; reload; drag it far to the right and to the left; double-click it | While dragging the panel follows and the grid stays; on release the grid makes room; stored as `qwidth`, kept after a reload; 280 to 600 px, at most half the window; double-click: 360 px; no player command | read | – |
+| QUE-23 | Change the width with the keyboard, small windows | Focus the left edge; arrow left / right, Home, End; window 900 px, 700 px, then the former size | 20 px wider / narrower, narrowest, widest, `aria-valuenow` follows; 900 px: half the window; below 800 px: fixed width, no edge to drag; former size: the stored width again | read | – |
 
 ### 4.12 Playlists (PLS)
 

@@ -4853,6 +4853,83 @@ test(
   },
 );
 
+test(
+  "QUE-22 drag the left edge: the panel follows, the grid on release; limits, reset, kept after a reload",
+  async (t) => {
+    await t.openQueue();
+    await t.settle(400); // the panel has slid in
+    const box = () =>
+      t.page.evaluate(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        return { w: Math.round(r("#qside").width), left: r("#qside").left, grid: Math.round(r("#grid").right) };
+      });
+    const y = VIEWPORT.height / 2,
+      max = Math.min(600, Math.floor(VIEWPORT.width / 2)),
+      stored = () => t.page.evaluate(() => localStorage.getItem("qwidth"));
+    const drag = async (dx) => {
+      const { left } = await box();
+      await t.page.mouse.move(left, y);
+      await t.page.mouse.down();
+      await t.page.mouse.move(left + dx / 2, y);
+      await t.page.mouse.move(left + dx, y);
+    };
+    const a = await box();
+    eq(a.w, 360, "default width");
+    await drag(-100);
+    let b = await box();
+    eq([b.w, b.grid], [460, a.grid], "while dragging: panel wider, grid unchanged");
+    await t.page.mouse.up();
+    b = await box();
+    eq([b.w, b.grid], [460, a.grid - 100], "released: the grid follows");
+    eq(await stored(), "460", "width stored");
+    await t.reload();
+    await t.page.waitForSelector("#qside.open");
+    eq((await box()).w, 460, "width kept after a reload");
+    await t.settle(400);
+    await t.page.click("#sclose"); // the start page opens the settings
+    await t.settle(400);
+    await drag(400);
+    await t.page.mouse.up();
+    eq((await box()).w, 280, "narrowest");
+    await drag(-600);
+    await t.page.mouse.up();
+    eq((await box()).w, max, "widest");
+    await t.page.mouse.dblclick((await box()).left, y);
+    eq([(await box()).w, await stored()], [360, "360"], "double-click: default width");
+    eq(t.cmds(/^\/(Play\?id|Move|Delete)/), [], "no command sent");
+  },
+  { ...R, needs: ["queue"], desktop: true },
+);
+
+test(
+  "QUE-23 width of the panel with the keyboard; at most half the window, fixed in narrow windows",
+  async (t) => {
+    await t.openQueue();
+    const g = t.page.locator("#qgrip"),
+      width = () => t.page.$eval("#qside", (e) => e.offsetWidth),
+      now = async () => [await width(), +(await g.getAttribute("aria-valuenow"))];
+    await g.focus();
+    await t.page.keyboard.press("ArrowLeft");
+    eq(await now(), [380, 380], "arrow left: wider");
+    await t.page.keyboard.press("ArrowRight");
+    await t.page.keyboard.press("ArrowRight");
+    eq(await now(), [340, 340], "arrow right: narrower");
+    await t.page.keyboard.press("Home");
+    eq(await now(), [280, 280], "Home: narrowest");
+    await t.page.keyboard.press("End");
+    const max = Math.min(600, Math.floor(VIEWPORT.width / 2));
+    eq(await now(), [max, max], "End: widest");
+    await t.page.setViewportSize({ width: 900, height: VIEWPORT.height });
+    await t.page.waitForFunction(() => document.querySelector("#qgrip").getAttribute("aria-valuemax") === "450");
+    eq(await now(), [450, 450], "smaller window: half of it");
+    await t.page.setViewportSize({ width: 700, height: VIEWPORT.height });
+    eq([await width(), await g.isVisible()], [360, false], "narrow window: fixed width, no edge to drag");
+    await t.page.setViewportSize(VIEWPORT);
+    eq(await width(), max, "large window again: the stored width");
+  },
+  { ...R, needs: ["queue"], desktop: true },
+);
+
 // ---------- 4.12 Playlists (PLS) ----------
 test(
   'PLS-01 Playlists chip: random playlist tile, groups BluOS / library, tiles with cover, name and "Playlist", list read again',
