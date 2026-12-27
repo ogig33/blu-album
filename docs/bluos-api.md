@@ -30,7 +30,7 @@ All known BluOS HTTP endpoints by category: the official *BluOS Custom Integrati
 - **Requests:** `http://<player>:11000/Volume?level=20`; parameters are URL-encoded (UTF-8). The HTTP method is given at each endpoint. Answers are UTF-8 XML unless the endpoint says otherwise.
 - **Port:** 11000 is the control API of every player. Endpoints on another port (80: web pages of the player; 11004: library server) show it in their request line. Port 11004 sends no CORS headers (11000 sends `Access-Control-Allow-Origin: *`). 11001 is the target of the [`/Settings`](#get-settings) redirect.
 - **TLS:** 11005 answers the API of port 11000 over HTTPS, 443 the web pages of port 80; 11007 is a further TLS port (purpose unknown). The certificate is self-signed (`CN=BluOS Authorization`); [`/cert-bootstrap/manifest`](#get-cert-bootstrapmanifest) lists the TLS ports.
-- **Discovery:** players announce the mDNS (Bonjour) service `_musc._tcp` on port 11000; TXT record keys `model` (model code), `version` (BluOS version), `mac`, `zs` (purpose unknown).
+- **Discovery:** players announce the mDNS (Bonjour) service `_musc._tcp` on port 11000; TXT record keys `model` (model code), `version` (BluOS version), `mac`, `zs` (purpose unknown). They also answer LSDP queries, see [Discovery with LSDP](#discovery-with-lsdp).
 - **Unknown paths:** HTTP 404 with the text `404 page not found` (`text/plain`). Paths are case-sensitive.
 - **No JSON:** `Accept: application/json`, `format=json` or a `.json` suffix do not change an XML answer; the few JSON answers are marked at their endpoint.
 - **Errors:** HTTP errors or an `<error>` root element (one `<message>`, zero or more `<detail>`) instead of the expected root; check the root element name.
@@ -40,6 +40,26 @@ All known BluOS HTTP endpoints by category: the official *BluOS Custom Integrati
 - **Language:** answers follow the `Accept-Language` header (e.g. `serviceName="Bibliothek"` for German). Send `Accept-Language: en` to get the answers documented here; browsers send the system language by default (see `/Browse` for an album track list that stays empty otherwise).
 - **Grouped players:** most requests to a secondary player (status, playback, queue, browse) are proxied to the primary.
 - **Notation:** response examples are shortened, well-formed XML; `<!-- … -->` and `…` mark left-out parts. In request lines `<…>` stands for a value to fill in.
+
+### Discovery with LSDP
+
+UDP broadcast on port 11430. A client sends the query to the broadcast address of its network, from port 11430; the player answers within about a second with an announcement. The client also receives its own query (type `Q`): ignore it.
+
+```
+06 4C 53 44 50 01 | 05 51 01 FF FF      query: header | message Q, 1 class, all classes
+```
+
+| Part | Bytes |
+|---|---|
+| Header | length of the header (`06`), `LSDP`, version (`01`) |
+| Message | length of the whole message (1 byte), type (1 byte: `Q` query, `A` announcement), content; a packet can carry several messages |
+| Content of `A` | node id (length, bytes: MAC address), IP address (length, 4 bytes), number of records (1 byte), records |
+| Record | class (2 bytes), number of TXT entries (1 byte), per entry key and value (each length, UTF-8 text) |
+
+| Class | TXT keys | Meaning |
+|---|---|---|
+| `0001` | `name`, `port` (`11000`), `model`, `version`, `zs` | player with its control API |
+| `0004` | `name`, `port` (`11431`) | purpose unknown |
 
 ---
 
@@ -661,6 +681,7 @@ GET /Playlist?start=<first>&end=<last>&length=1
 
 - Without parameters the whole queue – use `start` / `end` for paging.
 - `start` = `end` = `song` of `/Status` gives the playing track with its year (`/Status` has none).
+- With a long queue the answer waits while the player serves covers ([`/Artwork`](#get-artwork)), a small page as well; the more cover requests at the same time, the longer.
 
 ---
 
@@ -3883,6 +3904,22 @@ GET /ui/prf?u=<encoded request>&a=<encoded parameters>&t=1&cgsc=1
 **Response format**
 
 The answer of the passed request, e.g. `<volume …>16</volume>` for `u=%2FVolume`.
+
+Or a question **instead of** the action: with the `x-sovi-…` request headers, playing a track from a screen that would replace the queue (`/Add?playnow=1&file=…`):
+
+```xml
+<dialog title="Playing replaces Play Queue" body="Playing this will clear your existing queue.">
+  <button text="Replace" textColor="#FF3B30">
+    <action type="player-link" URI="/Add?playnow=1&amp;file=…" haptic="true"/>
+  </button>
+  <button text="Cancel"><action type="nil"/></button>
+  <closeAction type="nil"/>
+</dialog>
+```
+
+**Notes**
+
+- The queue is unchanged until the client sends the request of the button. Without the headers, or with the request of `u` sent directly, the queue is replaced at once.
 
 ### `GET /ui/Queue`
 
