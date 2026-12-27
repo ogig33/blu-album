@@ -1,4 +1,4 @@
-// 3 Manual (run on purpose): 45 requests in this order.
+// 3 Manual (run on purpose): 47 requests in this order.
 
 const { request, env, vars, http, save, dec, attr, expect, ROOT } = require("../lib/player");
 
@@ -1929,5 +1929,164 @@ request("M45 AddShare and RemoveShare (test share, port 80)", {
       expect(r.remove.body).to.contain("<message>Share not found</message>");
     });
     test("Shares as before", () => expect(r.afterRemove).to.deep.equal(r.before));
+  },
+});
+
+request("M46 Reorder presets (test presets only)", {
+  url: `http://${env.host}:11000/Presets`,
+  async pre(req) {
+    // Manual requests run only with the environment variable runManual = true
+    if (!env.runManual) req.skip();
+  },
+  async post() {
+    // POST /Presets/edit moves presets: { prid, ordering: [{ from, to }] }. A destination that is no source is
+    // overwritten. Three test presets in the highest free slots; every move names only their slots. The own presets
+    // are saved to a file first, compared after every step and stored again if one is missing or changed.
+    const H = "http://" + env.host + ":11000";
+    const NAME = "__bluos_verify_";
+    const opt = { responseType: "text", transformResponse: (x) => x, validateStatus: () => true, timeout: 15000 };
+    const get = async (p) => {
+      const r = await http.get(H + p, opt);
+      if (r.status !== 200) throw new Error(p + ": HTTP " + r.status);
+      return String(r.data || "");
+    };
+    const list = async () => {
+      const x = await get("/Presets");
+      return { prid: attr(x.match(/<presets\b[^>]*>/)[0], "prid"), tags: x.match(/<preset\b[^>]*>/g) || [] };
+    };
+    const isTest = (t) => attr(t, "name").startsWith(NAME);
+    const own = (l) => l.tags.filter((t) => !isTest(t));
+    const removeTests = async () => {
+      for (const t of (await list()).tags.filter(isTest)) await get("/SetPreset?id=" + attr(t, "id") + "&delete=1");
+    };
+    await removeTests(); // left over by an interrupted run
+    const before = own(await list());
+    save("state-presets-before-m46.xml", before.join("\n"), true);
+    const used = before.map((t) => +attr(t, "id"));
+    const slots = [];
+    for (let i = 40; i > 0 && slots.length < 3; i--) if (!used.includes(i)) slots.unshift(i);
+    if (slots.length < 3) throw new Error("fewer than three free preset slots");
+    const [a, b, c] = slots;
+    const r = { slots, steps: [] };
+    const step = async (name, answer) => {
+      const l = await list();
+      const tests = Object.fromEntries(
+        l.tags.filter(isTest).map((t) => [attr(t, "id"), attr(t, "name").slice(NAME.length)]),
+      );
+      const same = JSON.stringify(own(l)) === JSON.stringify(before);
+      r.steps.push({ name, answer, prid: l.prid, tests, ownUnchanged: same });
+      if (!same) throw new Error("own presets changed after: " + name);
+      return l;
+    };
+    const edit = async (ordering) => {
+      const { prid } = await list();
+      const e = await http.post(H + "/Presets/edit?prid=" + prid, JSON.stringify({ prid: +prid, ordering }), {
+        ...opt,
+        headers: { "Content-Type": "application/json" },
+      });
+      return { status: e.status, type: e.headers["content-type"] || "", body: String(e.data || "").slice(0, 1500) };
+    };
+    try {
+      for (const [slot, n] of [
+        [a, "A"],
+        [b, "B"],
+        [c, "C"],
+      ])
+        await get(
+          "/SetPreset?id=" + slot + "&name=" + NAME + n + "&url=" + encodeURIComponent("/Play?url=TuneIn%3As16252"),
+        );
+      const l = await step("three test presets");
+      if (l.tags.filter(isTest).length !== 3) throw new Error("test presets not stored in the slots " + slots);
+      // Closed cycle: a → b, b → c, c → a
+      const cycle = await edit([
+        { from: a, to: b },
+        { from: b, to: c },
+        { from: c, to: a },
+      ]);
+      await step("cycle", cycle);
+      // The destination b is no source: its preset is overwritten
+      const single = await edit([{ from: a, to: b }]);
+      await step("single move onto an occupied slot", single);
+    } catch (e) {
+      r.error = e.message;
+    } finally {
+      await removeTests();
+      // Own presets missing or changed: store them again
+      const now = own(await list());
+      r.restored = [];
+      for (const t of before.filter((x) => !now.includes(x))) {
+        const q = ["id", "name", "url", "image", "volume", "shuffle"]
+          .filter((k) => attr(t, k) !== "")
+          .map((k) => k + "=" + encodeURIComponent(attr(t, k)));
+        await get("/SetPreset?" + q.join("&"));
+        r.restored.push(attr(t, "id"));
+      }
+      r.ownAsBefore = JSON.stringify((await list()).tags) === JSON.stringify(before);
+    }
+    vars.m46 = JSON.stringify(r);
+    save("verify-presets-edit.json", JSON.stringify(r, null, 2));
+    console.log(JSON.stringify(r, null, 2));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.m46);
+    const [a, b, c] = r.slots;
+    const [first, cycle, single] = r.steps;
+    test("no error", () => expect(r.error || "").to.equal(""));
+    test("cycle: HTTP 200, every preset one slot further, new prid", () => {
+      expect(cycle.answer.status).to.equal(200);
+      expect(cycle.tests).to.deep.equal({ [a]: "C", [b]: "A", [c]: "B" });
+      expect(cycle.prid).to.not.equal(first.prid);
+    });
+    test("single move: overwrites the preset of the destination", () => {
+      expect(single.answer.status).to.equal(200);
+      expect(single.tests).to.deep.equal({ [b]: "C", [c]: "B" });
+    });
+    test("own presets never changed, nothing restored", () => expect(r.restored).to.deep.equal([]));
+    test("presets as before", () => expect(r.ownAsBefore).to.equal(true));
+  },
+});
+
+request("M47 Quality in /Status while paused", {
+  url: `http://${env.host}:11000/Status`,
+  async pre(req) {
+    // Manual requests run only with the environment variable runManual = true
+    if (!env.runManual) req.skip();
+  },
+  async post(req, res) {
+    // Pauses the playing queue track for about 4 s and plays it again. Run it once per kind of track
+    // (CD, hi-res, MP3, MQA): the fixture gets the quality in its name.
+    const H = "http://" + env.host + ":11000";
+    const get = async (p) =>
+      String((await http.get(H + p, { transformResponse: (x) => x, timeout: 15000 })).data || "");
+    const val = (x, t) => dec((x.match(new RegExp("<" + t + ">([^<]*)</" + t + ">")) || [])[1] || "");
+    const read = (x) =>
+      Object.fromEntries(["state", "quality", "mqaOFS", "streamFormat", "song", "pid"].map((t) => [t, val(x, t)]));
+    const r = { playing: read(String(res.body || "")) };
+    if (r.playing.state === "play" && r.playing.song !== "" && !/<streamUrl>/.test(String(res.body || ""))) {
+      try {
+        await get("/Pause");
+        await new Promise((ok) => setTimeout(ok, 4000));
+        r.paused = read(await get("/Status"));
+      } finally {
+        await get("/Play");
+      }
+      await new Promise((ok) => setTimeout(ok, 2000));
+      r.after = read(await get("/Status"));
+      save("verify-pause-quality-" + (r.playing.quality || "none") + ".json", JSON.stringify(r, null, 2));
+    }
+    vars.m47 = JSON.stringify(r);
+    console.log(JSON.stringify(r, null, 2));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.m47);
+    test("a queue track was playing", () => expect(!!r.paused).to.equal(true));
+    if (!r.paused) return;
+    test("paused, same track", () => {
+      expect(r.paused.state).to.equal("pause");
+      expect(r.paused.song).to.equal(r.playing.song);
+    });
+    test("quality while paused: missing or as before", () =>
+      expect(["", r.playing.quality]).to.include(r.paused.quality));
+    test("plays again", () => expect(["play", "stream", "connecting"]).to.include(r.after.state));
   },
 });

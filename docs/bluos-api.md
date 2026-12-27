@@ -139,7 +139,7 @@ GET /Status?timeout=<seconds>&etag=<etag>
 - Clients advance `secs` themselves while `state` is `play` or `stream`.
 - `quality` is `hd` here but `hr` in the library filter. MP3 files report their bitrate; recognise MP3 by `streamFormat`.
 - MQA is recognised only while a track plays: in the first seconds of an MQA track `quality` is not yet `mqa` (e.g. `hd` for a file the library lists as `hd`) and may change between that value and `mqa` several times, then stays `mqa` (within about 10 s); `streamFormat` changes between e.g. `FLAC 24/44.1` and `24/44.1` meanwhile. Each change ends a long poll.
-- `quality` is missing while `state` is `pause`.
+- While `state` is `pause`, `quality` is missing for an MQA track; a CD quality FLAC file (`cd`) keeps it.
 - One long poll on `/Status` *or* [`/SyncStatus`](#get-syncstatus) is usually enough: `syncStat` changes whenever `/SyncStatus` changes.
 - Grouped players: `/Status` of a secondary player is a copy of the primary's; use [`/SyncStatus`](#get-syncstatus) for the volume of each secondary.
 
@@ -828,7 +828,7 @@ Store, list and play presets (BluOS playlists, inputs and radio stations).
 |---|---|:---:|:---:|
 | `GET /Preset` | load a preset, the next or the previous one | ✓ | ✓ |
 | `GET /Presets` | list the presets | ✓ | ✓ |
-| `POST /Presets/edit` | presumably reorder the presets (GET answers 405) | | |
+| `POST /Presets/edit` | reorder the presets | | ✓ |
 | `GET /SetPreset` | store or delete a preset; without parameters the preset list | | ✓ |
 
 ### `GET /Preset`
@@ -894,14 +894,27 @@ POST /Presets/edit?prid=<prid>
 |---|---|
 | `prid` | `prid` of `/Presets` |
 
+Body (`Content-Type: application/json`):
+
+```json
+{ "prid": 7, "ordering": [{ "from": 1, "to": 2 }, { "from": 2, "to": 1 }] }
+```
+
+| Key | Meaning |
+|---|---|
+| `prid` | `prid` of `/Presets`, as a number |
+| `ordering` | the moves, carried out together: `from` = current slot, `to` = new slot |
+
 **Response format**
 
-Not known.
+The new preset list with a new `prid`, as [`/Presets`](#get-presets).
 
 **Notes**
 
+- **A preset can be lost:** a slot that is a `to` but no `from` is overwritten, without an error; its preset is deleted. Every occupied `to` must also be a `from`.
+- Slots that are not named in `ordering` stay unchanged.
 - Target of the deep link `/reorder-presets?url=%2FPresets%2Fedit%3Fprid%3D7` of [`/ui/presets`](#get-uipresets) ("Reorder Presets").
-- `GET`, `HEAD` and `OPTIONS` answer HTTP 405; presumably takes a `POST` with the new order (body not known).
+- `GET`, `HEAD` and `OPTIONS` answer HTTP 405.
 
 ### `GET /SetPreset`
 
@@ -3180,17 +3193,23 @@ Empty answer.
 
 ```
 GET /upgrade?noheader=1
-GET /upgrade?upgrade=<all|delay>
+GET /upgrade?upgrade=<check|all|delay>
 ```
 
 | Parameter | Meaning |
 |---|---|
 | `noheader` | `1` = web page "Check For Upgrade": checks for an upgrade |
-| `upgrade` | `all` = start the upgrade of every player of the group, `delay` = delay it by 24 hours |
+| `upgrade` | `check` = only check for an upgrade, `all` = start the upgrade of every player of the group, `delay` = delay it by 24 hours |
 
 **Response format**
 
 `noheader=1`: HTML page "Check For Upgrade" (e.g. "Update available." and "Please wait…").
+
+`upgrade=check`:
+
+```xml
+<upgrade inProgress="false" available="false">check</upgrade>
+```
 
 `upgrade=all`:
 
@@ -3200,7 +3219,7 @@ GET /upgrade?upgrade=<all|delay>
 
 | Element | Meaning |
 |---|---|
-| `upgrade` | the choice; `inProgress` `true` = the upgrade has started |
+| `upgrade` | the choice; `inProgress` `true` = the upgrade has started; `available` `true` = an upgrade is available (`check`) |
 
 **Notes**
 
@@ -3276,7 +3295,7 @@ Ready-made screens and menus of the BluOS Controller (BluOS 4), whose entries ca
 
 | Endpoint | Function | Official | Verified |
 |---|---|:---:|:---:|
-| `GET /ui/action` | change a display option of a screen | | |
+| `GET /ui/action` | change a display option of a screen | | ✓ |
 | `GET /ui/browseContext` | header of a browse page (e.g. a playlist with play / shuffle buttons) | | ✓ |
 | `GET /ui/browseGenres` | genre screen of a source | | ✓ |
 | `GET /ui/browseGrouped` | list of a library menu entry with letters / pages | | ✓ |
@@ -3301,6 +3320,13 @@ Ready-made screens and menus of the BluOS Controller (BluOS 4), whose entries ca
 | `GET /ui/Sources` | list of sources (navigation drawer) | | ✓ |
 | `GET /ui/testing` | sample screen with every element and action type | | ✓ |
 | `GET /ui/work` | works (empty without parameters) | | ✓ |
+
+**Common request headers**
+
+| Header | Meaning |
+|---|---|
+| `x-sovi-ui-schema-version` | version of the screens the client understands, e.g. `7`; without it the player answers older screens (e.g. two lists instead of a `selectorMenu`, no button "Queue builder mode" in [`/ui/Queue`](#get-uiqueue), `deep-link` instead of `browse` in [`/ui/Sources`](#get-uisources)) |
+| `x-sovi-ui-context` | filters chosen by the client, taken from the answer header of [`/ui/action`](#get-uiaction) |
 
 **Common answer format**
 
@@ -3345,8 +3371,8 @@ GET /ui/action?Cstyle=<style>~<type>&CBQ=<true|false>&Cfilter=<url>~<value>
 | Parameter | Meaning |
 |---|---|
 | `Cstyle` | display style per object type, e.g. `grid~Playlist` |
-| `CBQ` | `true` / `false`: an option of the playlist screen (meaning not known) |
-| `Cfilter` | filter of a list, e.g. `https://…/radio/podcasts/charts~it` (podcasts of Italy) |
+| `CBQ` | `true` / `false`: "Queue builder mode" (button of [`/ui/Queue`](#get-uiqueue); effect not verified) |
+| `Cfilter` | filter of a list, e.g. `https://…/radio/podcasts/charts~it` (podcasts of Italy), `RadioParadise-0~4` (CD quality) |
 
 **Response format**
 
@@ -3354,7 +3380,8 @@ Empty answer.
 
 **Notes**
 
-- Style selector of [`/ui/BrowseObjects`](#get-uibrowseobjects); the effect is not known.
+- `Cstyle`: style selector of [`/ui/BrowseObjects`](#get-uibrowseobjects); the effect is not known.
+- `Cfilter`: from the `selectorMenu` of a screen. The player does not keep the filter: the answer header `x-sovi-ui-context` carries it (base64 of e.g. `{"v":1,"filters":{"RadioParadise-0":"4"}}`), and the screen is filtered only when the client sends this header with the request.
 
 ### `GET /ui/browseContext`
 

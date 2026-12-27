@@ -1199,7 +1199,7 @@ request("V53 Presets edit with GET (405)", {
     );
   },
   async tests(req, res, test) {
-    // Only GET is tried: the endpoint presumably takes a POST with the new order of the presets
+    // Only GET is tried here; the POST with the new order of the presets is M46
     test("GET answers 405 (endpoint exists, other method)", () => expect(res.status).to.equal(405));
   },
 });
@@ -1804,5 +1804,97 @@ request("V64 Album track list: text2 (composer, track artist)", {
     test("tracks of albums found", () => expect(r.tracks).to.be.above(0));
     test("text2 = composer • track artist (only if not the album artist), none if both are empty", () =>
       expect(r.wrong).to.deep.equal([]));
+  },
+});
+
+request("V65 UI schema headers and filter context (x-sovi-…)", {
+  url: `http://${env.host}:11000/ui/browseMenuGroup?service=RadioParadise`,
+  headers: { "x-sovi-ui-schema-version": "7" },
+  async post(req, res) {
+    const H = "http://" + env.host + ":11000";
+    const get = async (p, headers = {}) => {
+      const r = await http.get(H + p, {
+        responseType: "text",
+        transformResponse: (x) => x,
+        validateStatus: () => true,
+        timeout: 20000,
+        headers,
+      });
+      return { status: r.status, text: String(r.data || ""), context: r.headers["x-sovi-ui-context"] || "" };
+    };
+    const UI = { "x-sovi-ui-schema-version": "7" };
+    const count = (x, re) => (x.match(re) || []).length;
+    const r = { sources: {}, queue: {} };
+    // The same screens without header, with the settings schema header only and with the UI schema header
+    for (const [k, h] of [
+      ["none", {}],
+      ["schema", { "x-sovi-schema-version": "35" }],
+      ["ui", UI],
+    ]) {
+      r.sources[k] = count((await get("/ui/Sources", h)).text, /type="deep-link"/g);
+      r.queue[k] = count((await get("/ui/Queue", h)).text, /CBQ=/g);
+    }
+    // Filter of the screen: the answer header is the only place that keeps the choice
+    const selected = (x) =>
+      attr(
+        (x.match(/<selectorMenu\b[\s\S]*?<\/selectorMenu>/) || [""])[0].match(
+          /<item\b[^>]*selected="true"[^>]*>/,
+        )?.[0] || "",
+        "text",
+      );
+    const menu = (String(res.body || "").match(/<selectorMenu\b[\s\S]*?<\/selectorMenu>/) || [""])[0];
+    const other = [...menu.matchAll(/(<item\b[^>]*>)\s*<action\b[^>]*URI="([^"]*Cfilter=[^"]*)"/g)].find(
+      (m) => !/selected="true"/.test(m[1]),
+    );
+    if (other) {
+      const a = await get(dec(other[2]), UI);
+      const path = "/ui/browseMenuGroup?service=RadioParadise";
+      r.filter = {
+        want: attr(other[1], "text"),
+        before: selected(String(res.body || "")),
+        status: a.status,
+        body: a.text.trim(),
+        context: a.context ? Buffer.from(a.context, "base64").toString().trim() : "",
+        without: selected((await get(path, UI)).text),
+        with: selected((await get(path, { ...UI, "x-sovi-ui-context": a.context })).text),
+      };
+    }
+    vars.v65 = JSON.stringify(r);
+    console.log(JSON.stringify(r, null, 2));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.v65);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("Queue builder mode only with x-sovi-ui-schema-version", () =>
+      expect(r.queue).to.deep.equal({ none: 0, schema: 0, ui: 1 }));
+    test("x-sovi-schema-version alone changes nothing", () => expect(r.sources.schema).to.equal(r.sources.none));
+    if (r.filter) {
+      test("filter action: HTTP 200, empty, x-sovi-ui-context with the filter", () => {
+        expect(r.filter.status).to.equal(200);
+        expect(r.filter.body).to.equal("");
+        expect(r.filter.context).to.contain('"filters"');
+      });
+      test("the player does not keep the filter", () => expect(r.filter.without).to.equal(r.filter.before));
+      test("the filter applies with the context header", () => expect(r.filter.with).to.equal(r.filter.want));
+    }
+  },
+});
+
+request("V66 Upgrade check (upgrade=check, starts nothing)", {
+  url: `http://${env.host}:11000/upgrade?upgrade=check`,
+  async post(req, res) {
+    save("verify-upgrade-check.xml", String(res.body || ""));
+    console.log(String(res.body || ""));
+  },
+  async tests(req, res, test) {
+    const tag = (String(res.body || "").match(/<upgrade\b[^>]*>/) || [""])[0];
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("answer check with inProgress and available", () => {
+      expect(/>check<\/upgrade>/.test(String(res.body || ""))).to.equal(true);
+      expect(attr(tag, "inProgress")).to.match(/^(true|false)$/);
+      expect(attr(tag, "available")).to.match(/^(true|false)$/);
+    });
+    if (attr(tag, "available") === "true")
+      test("version of the upgrade", () => expect(attr(tag, "version")).to.match(/^\d+\.\d+/));
   },
 });
