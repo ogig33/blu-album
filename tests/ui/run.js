@@ -3445,6 +3445,42 @@ test("SRH-13 a view that finishes during a search waits until the search is clea
   }
 });
 
+// Albums list of a search in pages (SRH-15) like the real player's: 50 albums per page, but nextKey goes on at the end
+// of the page + 1 (API test E53), so following it as it is leaves out one album per page
+const PAGED = Array.from({ length: 120 }, (_, i) => `${TD.TERM} ${String(i).padStart(3, "0")}`);
+const pagedKey = (start, end) =>
+  `LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fend=${end}&expr=paged&service=LocalMusic&start=${start}`;
+const pagedAnswer = (start, end) => {
+  const next = end < PAGED.length ? ` nextKey="${pagedKey(end + 1, end + 51).replace(/&/g, "&amp;")}"` : "";
+  return `<browse type="albums"${next}>${PAGED.slice(start, end).map(albumItem).join("")}</browse>`;
+};
+test(
+  "SRH-15 a search result of several pages shows every album",
+  async (t) => {
+    await t.openSearch();
+    await t.page.fill("#q", TD.TERM);
+    await t.page.press("#q", "Enter");
+    await t.waitMsg(/ with \u201C/);
+    eq(searchTotal(await searchLines(t)), PAGED.length, "albums of all pages, none left out or repeated");
+    eq(t.reqs(/expr=paged/).length, 2, "one request per further page");
+  },
+  {
+    usb: false,
+    overrides: [
+      // further pages: from any start to the end the key names
+      ...PAGED.map((_, i) => i)
+        .slice(50)
+        .flatMap((start) =>
+          [101, 152].map((end) => ({
+            match: new RegExp(`end=${end}&expr=paged&service=LocalMusic&start=${start}$`),
+            body: pagedAnswer(start, end),
+          })),
+        ),
+      { match: /Albums(%3F|\?)expr=/, body: pagedAnswer(0, 50) },
+    ],
+  },
+);
+
 // Composers found by the search (SRH-14): more than are read at a time
 const MANY_COMPOSERS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
 test(

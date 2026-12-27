@@ -2480,3 +2480,49 @@ request("E52 Albums of a track artist: a sampler carries the track artist", {
     });
   },
 });
+
+request("E53 Search - paging skips one result per page", {
+  url: `http://${env.host}:11000/Browse`,
+  async pre(req) {
+    // The albums list of a search: does nextKey continue right after the items of the first page? Read only.
+    const H = "http://" + env.host + ":11000/Browse?withContextMenuItems=0&key=";
+    const list = async (key) => {
+      const r = await http.get(H + encodeURIComponent(key), {
+        responseType: "text",
+        transformResponse: (x) => x,
+        headers: { "Accept-Language": "en" },
+      });
+      const body = String(r.data || "");
+      const next = (body.match(/<browse\b[^>]*>/) || [""])[0];
+      return {
+        keys: (body.match(/<item\b[^>]*>/g) || []).map((t) => attr(t, "browseKey")),
+        next: attr(next, "nextKey") || "",
+      };
+    };
+    const key = "LocalMusic:Album/" + encodeURIComponent("/library/v1/Albums?expr=a") + "&service=LocalMusic";
+    const first = await list(key);
+    const start = +(first.next.match(/[?&]start=(\d+)/) || [])[1];
+    if (!start) {
+      req.skip();
+      return;
+    }
+    const fixed = first.next.replace(/([?&]start=)\d+/, "$1" + first.keys.length);
+    vars.e53 = JSON.stringify({ first: first.keys, start, next: (await list(first.next)).keys });
+    req.url = H + encodeURIComponent(fixed);
+  },
+  async post(req, res) {
+    save("explore-53-search-paging.xml", String(res.body || ""));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e53);
+    const fixed = (String(res.body || "").match(/<item\b[^>]*>/g) || []).map((t) => attr(t, "browseKey"));
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("known: nextKey starts after the number of items read", () => expect(r.start).to.be.above(r.first.length));
+    test("known: the item in between is on neither page", () => {
+      expect(r.first.includes(fixed[0])).to.equal(false);
+      expect(r.next.includes(fixed[0])).to.equal(false);
+    });
+    test("started at the number of items read, the next page continues without a gap", () =>
+      expect(fixed[r.start - r.first.length]).to.equal(r.next[0]));
+  },
+});

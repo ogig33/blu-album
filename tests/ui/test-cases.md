@@ -222,6 +222,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | SRH-12 | Search button | Start; click the search button; search; Esc in the field; click the button, search, click the button again; show the field, search, click the clear button (×) of the field (Safari, Chrome) | Field hidden at the start, search, filter and queue button in this order. The button shows field and search areas with focus in the field and is highlighted in the accent colour while the field is shown; Esc or the button hides the field (focus back on the button), clears the term and restores the selected view (chip pressed, status line of the view, no request). Clear button (×): filled circle in the dim text colour in both designs; empties the field and restores the view, the field stays | read | – |
 | SRH-13 | View finishes during a search | Delayed answer or failure of genre, CD, All, New, HD, Playlists; meanwhile search, then clear | Results stay; clearing shows the view or its error (with popup) | – | local |
 | SRH-14 | Composers read at a time | Search answer with a composers list of 6 composers, each composer's browse menu answers after 300 ms | Every composer's browse menu read once; at most 3 of them at a time | – | – |
+| SRH-15 | Search result of several pages | Albums list of 120 albums in pages like the real player: 50 per page, `nextKey` starts one album too late | All 120 albums, none left out or repeated; one request per further page | – | – |
 
 ### 4.9 Player footer (FTR)
 

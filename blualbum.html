@@ -2832,16 +2832,19 @@ function toAlbum(i) {
   };
 }
 // Loads all <item>s of a list (only those of `type` when given), following nextKey paging. first: answer of `key`
-// when it was read already, menus: with the context menus of the items.
+// when it was read already, menus: with the context menus of the items. The player's search leaves out one item per page
+// (nextKey starts at 51 after 50 items, API test E53): a start beyond the items read so far is set back to their number.
 async function fetchItems(key, type, first, menus = true) {
   const all = [], seen = new Set();
-  let k = key, d = first;
+  let k = key, d = first, read = 0;
   while (k && !seen.has(k)) {
     seen.add(k);
     if (!d) d = await browse(k, "", menus);
-    all.push(...items(d).filter((i) => !type || attr(i, "type") === type));
+    const its = items(d);
+    read += its.length;
+    all.push(...its.filter((i) => !type || attr(i, "type") === type));
     const nx = d.querySelector("[nextKey]");
-    k = nx ? attr(nx, "nextKey") : "";
+    k = nx ? attr(nx, "nextKey").replace(/([?&]start=)(\d+)/, (m, p, n) => +n > read ? p + read : m) : "";
     d = null;
   }
   return all;
