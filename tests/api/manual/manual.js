@@ -1684,6 +1684,11 @@ request("M41 Reindex and follow the library id", {
       const after = (body.match(/<albums\b[^>]*\sid="(\d+)"/) || [])[1];
       expect(after).to.not.equal(vars.libIdBefore);
     });
+    test("the lower 16 bits of the id change, the upper ones start again at 0", () => {
+      const after = +(body.match(/<albums\b[^>]*\sid="(\d+)"/) || [])[1];
+      expect(after & 0xffff).to.not.equal(+vars.libIdBefore & 0xffff);
+      expect(after >>> 16).to.equal(0);
+    });
     test("mid of /Status = library id after the rescan", () => {
       const after = (body.match(/<albums\b[^>]*\sid="(\d+)"/) || [])[1];
       expect(vars.libMidAfter).to.equal(after);

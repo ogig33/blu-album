@@ -1,4 +1,4 @@
-// 1 Read (safe): 33 requests in this order.
+// 1 Read (safe): 37 requests in this order.
 
 const { request, env, vars, http, save, dec, attr, expect } = require("../lib/player");
 
@@ -2524,5 +2524,208 @@ request("E53 Search - paging skips one result per page", {
     });
     test("started at the number of items read, the next page continues without a gap", () =>
       expect(fixed[r.start - r.first.length]).to.equal(r.next[0]));
+  },
+});
+
+// Text of a library answer (E54-E56)
+const libraryText = async (path) => {
+  const r = await http.get("http://" + env.host + ":11000/library/v1/" + path, {
+    responseType: "text",
+    transformResponse: (x) => x,
+    headers: { "Accept-Language": "en" },
+  });
+  return String(r.data || "");
+};
+const songsOf = (body) => body.match(/<song\b[^>]*>[\s\S]*?<\/song>/g) || [];
+const fieldOf = (x, tag) => dec((x.match(new RegExp("<" + tag + ">([^<]*)</" + tag + ">")) || [])[1] || "");
+const filesOf = (body) => songsOf(body).map((s) => fieldOf(s, "fn"));
+
+request("E54 All songs with technical data by start and end", {
+  url: `http://${env.host}:11000/library/v1/Songs`,
+  async pre(req) {
+    // start and end without a filter list every song of the source with its technical data. Read in pages of 2000 (one
+    // answer with every song holds the covers back for seconds) and compared with the albums of section=all. Read only.
+    const size = 2000;
+    const r = [];
+    for (const svc of [vars.libSvc, vars.usbSvc].filter(Boolean)) {
+      const q = "?service=" + encodeURIComponent(svc);
+      const albums = new Map(
+        [
+          ...(await libraryText("Albums" + q + "&section=all")).matchAll(
+            /<album\b([^>]*)>\s*<title>([^<]*)<\/title>\s*<art>([^<]*)<\/art>/g,
+          ),
+        ].map((m) => [dec(m[2]) + "\n" + dec(m[3]), +attr("<album" + m[1] + ">", "tracks")]),
+      );
+      const songs = [];
+      let page;
+      let nextlinks = 0;
+      do {
+        const body = await libraryText("Songs" + q + "&start=" + songs.length + "&end=" + (songs.length + size - 1));
+        page = songsOf(body);
+        songs.push(...page);
+        if (body.includes("<nextlink>")) nextlinks++;
+      } while (page.length === size);
+      // Songs without the album artist tag do not name the album artist the player shows: left out here
+      const tagged = songs.filter((s) => fieldOf(s, "albumartist"));
+      const perAlbum = new Map();
+      for (const s of tagged) {
+        const key = fieldOf(s, "alb") + "\n" + fieldOf(s, "albumartist");
+        perAlbum.set(key, (perAlbum.get(key) || 0) + 1);
+      }
+      r.push({
+        svc,
+        songs: songs.length,
+        files: new Set(songs.map((s) => fieldOf(s, "fn"))).size,
+        tracks: [...albums.values()].reduce((a, b) => a + b, 0),
+        albums: albums.size,
+        tagged: tagged.length,
+        otherCount: [...perAlbum].filter(([key, n]) => albums.get(key) !== n).length,
+        noTech: songs.filter((s) => !/^<song\b[^>]*\bsamplerate="/.test(s) || !fieldOf(s, "songID")).length,
+        nextlinks,
+      });
+    }
+    if (!r.length) {
+      req.skip();
+      return;
+    }
+    vars.e54 = JSON.stringify(r);
+    req.url += "?service=" + encodeURIComponent(r[0].svc) + "&start=0&end=99";
+  },
+  async post(req, res) {
+    save("explore-54-all-songs.xml", String(res.body || ""));
+    console.log(vars.e54);
+  },
+  async tests(req, res, test) {
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    for (const r of JSON.parse(vars.e54)) {
+      test(r.svc + ": as many songs as the albums have tracks, each once", () => {
+        expect(r.songs).to.be.above(0);
+        expect(r.songs).to.equal(r.tracks);
+        expect(r.files).to.equal(r.songs);
+      });
+      test(r.svc + ": every song has technical data and a songID", () => expect(r.noTech).to.equal(0));
+      test(r.svc + ": no nextlink", () => expect(r.nextlinks).to.equal(0));
+      test(r.svc + ": title and album artist tag give the albums of section=all", () =>
+        expect(r.otherCount).to.equal(0),
+      );
+    }
+  },
+});
+
+request("E55 Song pages by start and end", {
+  url: `http://${env.host}:11000/library/v1/Songs`,
+  async pre(req) {
+    // What start and end mean, without a filter and with each one. Positions come from a long first page. Read only.
+    const svc = vars.libSvc;
+    if (!svc) {
+      req.skip();
+      return;
+    }
+    const S = "Songs?service=" + encodeURIComponent(svc);
+    const files = async (p) => filesOf(await libraryText(S + p));
+    const all = await files("&start=0&end=199");
+    const letter = await files("&section=A&start=0&end=199");
+    const hits = await files("&expr=a&start=0&end=199");
+    const genre = fieldOf(await libraryText("Genres?service=" + encodeURIComponent(svc)), "genre");
+    const ofGenre = await files("&genre=" + encodeURIComponent(genre) + "&start=0&end=199");
+    const cd = await files("&quality=cd&start=0&end=199");
+    if ([all, letter, hits, ofGenre, cd].some((l) => l.length < 40)) {
+      req.skip();
+      return;
+    }
+    // Positions of a page in the long list: "first-last"
+    const range = async (list, p) => {
+      const f = await files(p);
+      return f.length ? list.indexOf(f[0]) + "-" + list.indexOf(f[f.length - 1]) + " (" + f.length + ")" : "empty";
+    };
+    const artist = fieldOf(songsOf(await libraryText(S + "&start=0&end=0"))[0] || "", "art");
+    const ofArtist = "&artist=" + encodeURIComponent(artist);
+    vars.e55 = JSON.stringify({
+      page: await range(all, "&start=20&end=39"),
+      withAll: await range(all, "&all=1&start=20&end=39"),
+      noEnd: await range(all, "&start=20"),
+      limit: await range(all, "&start=20&limit=100&count=100"),
+      offset: await range(all, "&all=1&offset=20"),
+      onlyAll: await range(all, "&all=1"),
+      onlyEnd: await range(all, "&end=39"),
+      genre: await range(ofGenre, "&genre=" + encodeURIComponent(genre) + "&start=20&end=39"),
+      quality: await range(cd, "&quality=cd&start=20&end=39"),
+      expr: await range(hits, "&expr=a&start=20&end=39"),
+      section: await range(letter, "&section=A&start=20&end=39"),
+      artist: (await files(ofArtist)).join("\n") === (await files(ofArtist + "&start=0&end=0")).join("\n"),
+    });
+    req.url += "?service=" + encodeURIComponent(svc) + "&expr=a&start=20&end=39";
+  },
+  async post(req, res) {
+    save("explore-55-song-pages.xml", String(res.body || ""));
+    console.log(vars.e55);
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e55);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("start and end are positions from 0, end included", () => expect(r.page).to.equal("20-39 (20)"));
+    test("without end: 51 songs; limit and count are ignored", () => {
+      expect(r.noEnd).to.equal("20-70 (51)");
+      expect(r.limit).to.equal("20-70 (51)");
+    });
+    test("all=1 changes nothing", () => expect(r.withAll).to.equal(r.page));
+    test("without start: empty (all, offset or end alone)", () =>
+      expect([r.onlyAll, r.offset, r.onlyEnd].join()).to.equal("empty,empty,empty"));
+    test("genre and quality filter the pages", () => {
+      expect(r.genre).to.equal("20-39 (20)");
+      expect(r.quality).to.equal("20-39 (20)");
+    });
+    test("known: with expr the song at the position end is missing", () => expect(r.expr).to.equal("20-38 (19)"));
+    test("known: with section start is ignored, every page begins at the first song", () =>
+      expect(r.section).to.equal("0-38 (39)"));
+    test("with artist start and end are ignored", () => expect(r.artist).to.equal(true));
+  },
+});
+
+request("E56 Newest albums in one answer with count", {
+  url: `http://${env.host}:11000/library/v1/Albums`,
+  async pre(req) {
+    // count is the page size of recent=1; pages of 50 (as in the nextlinks) list the same albums. Read only.
+    if (!vars.libSvc) {
+      req.skip();
+      return;
+    }
+    const list = "Albums?service=" + encodeURIComponent(vars.libSvc) + "&recent=1";
+    const albums = (body) => (body.match(/<album\b/g) || []).length;
+    const pages = [];
+    let page;
+    do {
+      page = (await libraryText(list + "&count=50&start=" + pages.length)).match(/<album\b[\s\S]*?<\/album>/g) || [];
+      pages.push(...page);
+    } while (page.length === 50 && pages.length < 1000);
+    vars.e56 = JSON.stringify({
+      pages: pages.map((a) => fieldOf(a, "alb") + "\n" + fieldOf(a, "art")),
+      limit: albums(await libraryText(list + "&limit=100")),
+      startEnd: albums(await libraryText(list + "&start=0&end=99")),
+      noCount: albums(await libraryText(list + "&start=50")),
+    });
+    req.url += "?service=" + encodeURIComponent(vars.libSvc) + "&recent=1&count=1000";
+  },
+  async post(req, res) {
+    save("explore-56-newest-albums-count.xml", String(res.body || ""));
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e56);
+    const body = String(res.body || "");
+    const albums = (body.match(/<album\b[\s\S]*?<\/album>/g) || []).map(
+      (a) => fieldOf(a, "alb") + "\n" + fieldOf(a, "art"),
+    );
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("count=1000: the albums of all pages in the same order", () => {
+      expect(albums.length).to.be.above(0);
+      expect(albums.join("\n\n")).to.equal(r.pages.join("\n\n"));
+    });
+    test("no nextlink", () => expect(body.includes("<nextlink>")).to.equal(false));
+    test("limit and end do not change the page size", () => {
+      expect(r.limit).to.equal(Math.min(50, r.pages.length));
+      expect(r.startEnd).to.equal(Math.min(50, r.pages.length));
+    });
+    test("known: start without count lists start + 50 albums", () =>
+      expect(r.noCount).to.equal(Math.min(100, Math.max(0, r.pages.length - 50))));
   },
 });

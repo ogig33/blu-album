@@ -38,6 +38,7 @@ flowchart TB
   svc -->|"recent=1, category=FAVOURITES"| alf
   svc -->|"section=letter"| sgs
   svc -->|"category=FAVOURITES"| sgf
+  svc -->|"start, end"| sgt
   svc -->|"imported=1, category=FAVOURITES"| pls
   svc -->|"expr=text"| srch
   svc -->|"no path: shares"| fol
@@ -48,6 +49,7 @@ flowchart TB
   gen -->|"genre=genre + section"| ars
   gen -->|"genre=genre + section"| cos
   gen -->|"genre=genre + section"| sgs
+  gen -->|"genre=genre + start, end"| sgt
   ars -->|"artist=art"| ala
   arf -->|"artist=art"| ala
   ars -->|"artist=art"| sgt
@@ -75,10 +77,10 @@ flowchart TB
   sgt -->|"fn=fn"| img
 ```
 
-- **Further filters:** `quality` (`hr`, `cd`, `mqa`) and `genre` also narrow the albums of `artist`, `recent` and `category=FAVOURITES` (see chapter 12); not drawn as arrows. Alone, `quality` and `genre` answer empty.
+- **Further filters:** `quality` (`hr`, `cd`, `mqa`) and `genre` also narrow the albums of `artist`, `recent` and `category=FAVOURITES` (see chapter 12); not drawn as arrows. Alone, `quality` and `genre` answer empty (songs: except with `start`).
 - **Decade index:** the end of its path: no parameter lists the albums of a decade; their years come from `date` in the section lists.
 - **Search result:** an album hit may carry the track artist in `art` instead of the album artist.
-- **Paging:** `nextlink` is the full URL of the next page, invoked as it is.
+- **Paging:** `nextlink` is the full URL of the next page, invoked as it is; for the songs of a section it begins at the first song again (player bug), and the list by `start` and `end` has none.
 - **Library version:** the `id` on the root of every answer; the same value as `mid` of [`/Status`](bluos-api.md#get-status).
 - **No play URLs:** the answers have no play, queue or favourite URLs; take them from `/Browse` (album, track, playlist and context menu items).
 - **Library playlists:** their tracks only through `/Browse`; `Songs?playlist=` answers empty.

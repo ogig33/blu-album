@@ -1519,7 +1519,7 @@ HTTP 200 with an empty body.
 ### `GET /library/v1/Albums`
 
 ```
-GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&category=FAVOURITES&quality=<hr|cd|mqa>&genre=<genre>&artist=<artist>&album=<album>&composer=<composer>&expr=<text>&limit=<n>&start=<n>&sort=<sort>
+GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&category=FAVOURITES&quality=<hr|cd|mqa>&genre=<genre>&artist=<artist>&album=<album>&composer=<composer>&expr=<text>&start=<n>&count=<n>&end=<n>&sort=<sort>
 ```
 
 | Parameter | Meaning |
@@ -1535,7 +1535,9 @@ GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&cate
 | `album` | with `artist`: one album with `cover` |
 | `composer` | albums with songs of the composer |
 | `expr` | search term (see [`/Browse`](#get-browse)) |
-| `limit`, `start` | ignored with `section` |
+| `start` | with `recent` or `expr`: position of the first album, from 0 |
+| `count` | with `recent`: page size, e.g. `count=1000` = all newest albums in one answer |
+| `end` | with `expr`: position after the last album |
 | `sort` | `alpha`, `recent`, `year`, `decade`, `artist`, `artistDate` (from `/Services`); empty answer without `section`; `decade` with `section=all&length=1` = one section per decade |
 
 **Response format**
@@ -1621,7 +1623,8 @@ GET /library/v1/Albums?service=<svc>&section=<letter|all>&length=1&recent=1&cate
 
 **Notes**
 
-- Without a filter (or only `service`) the answer is empty.
+- Without a filter (or only `service`) the answer is empty, also with `start`.
+- `recent=1` with `start` but without `count` lists `start` + 50 albums; send both. `limit` and `end` are ignored with `recent`, `count` with `expr`.
 - `section=all` answers the same albums as the requests per section; no paging (`limit`, `count`, `start`, `offset` ignored), except with `expr`: 50 albums and a `nextlink`. In a [`/Browse`](#get-browse) key only the first section is answered.
 - `section=all` fails silently: `category`, `recent` and `composer` are ignored (all albums); `artist` and `expr` filter the list, but the index (`length=1`) counts 0.
 - `genre` takes the value as in the `browseKey` of the genre (e.g. `R%26B`).
@@ -1879,7 +1882,7 @@ GET /library/v1/Search?service=<svc>&expr=<text>&quality=<quality>&genre=<genre>
 ### `GET /library/v1/Songs`
 
 ```
-GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<composer>&section=<letter>&genre=<genre>&category=FAVOURITES&quality=<quality>&expr=<text>&limit=<n>&all=1&offset=<n>
+GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<composer>&section=<letter>&genre=<genre>&category=FAVOURITES&quality=<quality>&expr=<text>&start=<n>&end=<n>&limit=<n>
 ```
 
 | Parameter | Meaning |
@@ -1889,13 +1892,13 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 | `artist` | all songs whose album artist or track artist is exactly this name, one answer |
 | `composer` | songs of the composer |
 | `section` | songs of the section, paged; `all` only with `length=1` (index), else empty |
-| `genre` | with `section` (50 per page) or `artist`: songs on albums of the genre |
+| `genre` | with `start`, `section` or `artist`: songs on albums of the genre |
 | `category` | `FAVOURITES` = favourite songs |
-| `quality` | with `section`, `artist`, `composer` or `expr`: songs of a quality, e.g. `cd`, `mqa`, `mqaBrowse` |
+| `quality` | with `start`, `section`, `artist`, `composer` or `expr`: songs of a quality, e.g. `cd`, `mqa`, `mqaBrowse` |
 | `expr` | search term, song titles only (see [`/Browse`](#get-browse)) |
-| `limit` | page size (e.g. `section=A&limit=5`); `limit=1` can answer only a `nextlink` |
-| `all` | `1` = all songs of the source, paged with `offset` |
-| `offset` | first entry of the page |
+| `start` | position of the first song, from 0; without another filter: all songs of the source with technical data |
+| `end` | position of the last song (included); without it 51 songs |
+| `limit` | with `section`: page size (e.g. `section=A&limit=5`); `limit=1` can answer only a `nextlink` |
 
 **Response format**
 
@@ -1937,11 +1940,16 @@ GET /library/v1/Songs?service=<svc>&album=<album>&artist=<artist>&composer=<comp
 
 **Notes**
 
-- Empty with only `service`, and with `genre` or `quality` alone.
+- Empty with only `service`, and with `genre` or `quality` alone (without `start`).
+- **All songs in one answer:** `start=0` with an `end` above the number of songs, e.g. `start=0&end=99999`; also with `genre` or `quality`. In pages: the next `start` is the last `end` + 1; there is no `nextlink`, the list ends with a page that is not full. `limit` and `count` are ignored.
+- `all=1` has no effect: empty without `start` (also with `offset`), else the same answer as without it.
+- With `expr` the song at the position `end` is missing, while the `nextlink` continues after it: one song per page is skipped (player bug); continue at `start` + number of songs read.
+- With `section` `start` is ignored (player bug): every page, also that of the `nextlink`, begins at the first song of the section; use a high `limit` instead.
+- With `artist` or `composer` `start` and `end` are ignored.
 - `composer` wins over `artist`. No filter for other tags (e.g. `year`, `albumartist`, `discno`, `samplerate`).
 - No genre per song, and no parameter adds one (as in [`/library/v1/Albums`](#get-libraryv1albums)); `genre` with `album` and `artist` filters the songs (an unknown genre answers empty).
 - No ReplayGain values, neither here nor in [`/Status`](#get-status); only the player setting `replayGainMode` (see [`/audiomodes`](#get-post-audiomodes)).
-- Paged lists (`section`, `genre`, `all`) lack the technical attributes and `songID`, `track`, `date`, `time`.
+- Lists with `section` lack the technical attributes and `songID`, `track`, `date`, `time`.
 - Songs are sorted by `discno`, then `track` – the order of the album track list of [`/Browse`](#get-browse); songs without `track` come first.
 - Without `albumartist` the album artist is the `art` of the album in [`/library/v1/Albums`](#get-libraryv1albums).
 - Songs with `quality` `mqaBrowse` are missing from the quality lists of `/library/v1/Albums`.

@@ -1105,6 +1105,9 @@ request("P24 Library id in Status follows a favourite", {
         expect(s.after).to.not.equal(s.before);
         expect(s.after).to.equal(s.lib);
       });
+      test(k + ": only the upper 16 bits change (count of favourite changes)", () =>
+        expect(+s.after & 0xffff).to.equal(+s.before & 0xffff),
+      );
       test(k + ": the long poll answers at once (< 5 s)", () => expect(s.ms).to.be.below(5000));
     }
     test("mid of the current /Status = library id", () =>
