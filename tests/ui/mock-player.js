@@ -180,8 +180,11 @@ function createPlayer(opts = {}) {
     if (/:S:Album\//.test(key)) return /section=%23/.test(key) ? fx("07") : '<browse type="albums"></browse>';
     // Like the real player (API tests E25 / E26): with a non-English Accept-Language (e.g. a German browser)
     // the track list of an album is an empty menu.
+    // state.albumsLocked: like the real player after a rescan (API test E57), album keys answer the empty menu until a
+    // list of albums was asked.
+    if (/(?<!bySection):Album\/%2Flibrary/.test(key)) state.albumsLocked = false;
     if (/MG\/LocalMusic-Album/.test(key))
-      return /^en\b/i.test(lang)
+      return /^en\b/i.test(lang) && !state.albumsLocked
         ? discTracks(fx("08"))
         : '<browse serviceIcon="/images/LibraryIcon.png" serviceName="Bibliothek" searchKey="LocalMusic:Search" type="menu"></browse>';
     if (/CM\/LocalMusic-Album/.test(key)) {

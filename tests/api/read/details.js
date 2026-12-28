@@ -2729,3 +2729,48 @@ request("E56 Newest albums in one answer with count", {
       expect(r.noCount).to.equal(Math.min(100, Math.max(0, r.pages.length - 50))));
   },
 });
+
+request("E57 Album keys answer only after a list of albums", {
+  url: `http://${env.host}:11000/`,
+  async pre(req) {
+    // Per language and source: album keys answer an empty menu until the player has answered a /Browse list of albums.
+    // An invented language is one the player has not seen yet. Read only.
+    const album = vars.favAlbum || "",
+      artist = vars.favArtist || "";
+    if (!album) {
+      req.skip();
+      return;
+    }
+    const lang = "qaa-" + Date.now().toString(36).slice(-8);
+    const get = async (key) => {
+      const r = await http.get(
+        "http://" + env.host + ":11000/Browse?withContextMenuItems=0&key=" + encodeURIComponent(key),
+        { responseType: "text", transformResponse: (x) => x, headers: { "Accept-Language": lang } },
+      );
+      return String(r.data || "");
+    };
+    const enc = (v) =>
+      encodeURIComponent(v)
+        .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+        .replace(/%20/g, "+");
+    const key = "LocalMusic:MG/LocalMusic-Album?album=" + enc(album) + "&artist=" + enc(artist);
+    const tracks = (body) => (body.match(/\stype="track"/g) || []).length;
+    const before = tracks(await get(key));
+    await get("LocalMusic:bySection:Album/%2Flibrary%2Fv1%2FAlbums%3Fservice=LocalMusic");
+    const index = tracks(await get(key));
+    const list = await get("LocalMusic:Album/%2Flibrary%2Fv1%2FAlbums%3Fexpr=zzqqxx&service=LocalMusic");
+    vars.e57 = JSON.stringify({ before, index, found: (list.match(/\stype="album"/g) || []).length });
+    req.headers["Accept-Language"] = lang;
+    req.url = "http://" + env.host + ":11000/Browse?withContextMenuItems=0&key=" + encodeURIComponent(key);
+  },
+  async tests(req, res, test) {
+    const r = JSON.parse(vars.e57);
+    test("HTTP 200", () => expect(res.status).to.equal(200));
+    test("known: a new language answers no tracks", () => expect(r.before).to.equal(0));
+    test("known: the section index does not change it", () => expect(r.index).to.equal(0));
+    test("after a list of albums, here without a result, the tracks", () => {
+      expect(r.found).to.equal(0);
+      expect((String(res.body || "").match(/\stype="track"/g) || []).length).to.be.above(0);
+    });
+  },
+});

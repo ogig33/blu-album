@@ -1074,8 +1074,8 @@ Tracks of an album:
 **Notes**
 
 - Keys are opaque: pass them unchanged, URL-encoded, as `key=`. Paging with `nextKey`; the page size is fixed by the player.
-- With an `Accept-Language` other than `en` (e.g. `de`, `fr`, `en-US`, `*`; browsers send the system language) album keys (`LocalMusic:MG/LocalMusic-Album?…`) may answer an empty `<browse type="menu"/>` instead of the tracks, for every album or for none, depending on a state of the player (cause unknown); with `en` as the first language or without the header they answer normally.
-- Right after a rescan (see [`/Reindex`](#get-reindex)), album keys may also answer an empty `<browse type="menu"/>`, with any `Accept-Language`, although `indexing` of [`/Status`](#get-status) is already `0` and [`/library/v1/Songs`](#get-libraryv1songs) lists the album's songs; a few minutes later the same key answers the tracks again.
+- Album keys (`LocalMusic:MG/LocalMusic-Album?…`) answer an empty `<browse type="menu"/>` instead of the tracks until the player has answered a `/Browse` list of albums (search result, A–Z section, albums of an artist; also one without a result), separately per `Accept-Language` and per source. The section index (`bySection:Album`), other lists and `/library/v1` do not count. After such a list every album key of that language and source answers. Browsers send the system language, so a language not used before is the usual case.
+- After a rescan (see [`/Reindex`](#get-reindex)) album keys may answer the empty menu again, also in a language that worked before, although [`/library/v1/Songs`](#get-libraryv1songs) lists the album's songs.
 - Multi-disc albums: the track list has no disc marker; all discs follow in one list. Track *i* is song *i* of [`/library/v1/Songs`](#get-libraryv1songs) for the same album (sorted by `discno`, then `track`), which gives its disc. The number in `text` is the `track` tag; titles may repeat on different discs.
 - Album track list: `text` is "<track>. <title>"; a song without a track number tag shows only its title and comes first. Like [`/library/v1/Songs`](#get-libraryv1songs) with `album` and `artist`, it also lists the songs of another album of the same title on which the album artist is a track artist.
 - Streaming services use keys like `/Albums?service=Tidal&category=masters`; their search answers link to `/Artists|Albums|Songs|Playlists?service=…&expr=…`.
@@ -2737,7 +2737,7 @@ No parameters.
 - "Reindex music collection" in `/Settings`; the rescan runs in the background.
 - Progress: `indexing` of [`/Status`](#get-status) counts the files read and is `0` again at the end; then the library `id` changes (see [Library functions](#12-library-functions)).
 - With new or changed files the count may stand still for minutes before the end, and library requests may answer late meanwhile.
-- After the end, album keys of [`/Browse`](#get-browse) may answer an empty menu for a few minutes.
+- After the end, album keys may answer an empty menu until albums are listed again (see [`/Browse`](#get-browse)).
 
 ### `GET /Removable`
 

@@ -2555,8 +2555,7 @@ const ctx = () => base + "|" + epoch;
 // Requests to the player (HTTP GET on port 11000, XML answers).
 
 // All requests go through api() or apiRaw(); they ask for English answers (the UI language): with the
-// browser's own Accept-Language, e.g. German, the player answers the track list of some albums with an
-// empty menu (API tests E25 / E26).
+// browser's own Accept-Language, e.g. German, texts of the player like source names would be in that language.
 const PLAYER_HEADERS = { "Accept-Language": "en" };
 // Status and body of a request without an answer: fetch() rejects with a TypeError on network errors,
 // with a TimeoutError when its time limit of ms has passed.
@@ -3632,6 +3631,21 @@ async function toggleFav(a) {
 /* ---------- Popups ---------- */
 // Album popup and the popup for unsuccessful player answers.
 
+// Track list of an album (/Browse). The player answers album keys of a source only after it has listed albums of that
+// source with /Browse; until then, e.g. after a rescan, every album key answers an empty menu (API test E57). So after an
+// empty answer the player's search lists albums (even no result will do) and the key is asked once more.
+async function albumTracks(a) {
+  const read = async () => {
+    const d = await browse(a.key, "", false);
+    return [d, items(d).some((i) => attr(i, "type") === "track")];
+  };
+  const [d, filled] = await read(), sk = srcs.find((x) => x.svc === a.key.split(":")[0])?.searchKey;
+  if (filled || !sk) return d;
+  const link = albumsLink(items(await browse(sk, a.t)));
+  if (!link) return d;
+  await browse(attr(link, "browseKey"), "", false);
+  return (await read())[0];
+}
 // Opens the album popup: details and the track list; for a playlist (a.pl) its tracks (playlistTracks()).
 // Play, add to queue and the favourite heart are on the cover in the grid, not in the popup.
 async function openAlbum(a) {
@@ -3670,7 +3684,7 @@ async function openAlbum(a) {
   // Tracks with play links from /Browse; details per song (year, quality, format, artist) from
   // /library/v1/Songs of the same album (service and album/artist query taken from the album key).
   // Both answers are kept for the last POP_CACHE albums (popCache), so opening one of them again sends no request; not an
-  // empty track list (e.g. answered during or right after a rescan of the library): it is asked again next time.
+  // empty track list (e.g. answered during a rescan of the library): it is asked again next time.
   const seq = ++dlgSeq, svc = a.key.split(":")[0], q = a.key.split("?")[1] || "", mine = ctx();
   if (a.pl) return playlistTracks(a, seq);
   try {
@@ -3680,7 +3694,7 @@ async function openAlbum(a) {
       popCache.set(a.key, kept);
     }
     const [bd, sd] = kept || await Promise.all([
-      browse(a.key, "", false),
+      albumTracks(a),
       api("/library/v1/Songs?service=" + svc + "&" + q).catch((e) => {
         if (seq === dlgSeq) apiFail("Loading the album details did not succeed", e);
         return null;
@@ -4418,6 +4432,8 @@ function ambient(img, f = $("#full")) {
 /* ---------- Search ---------- */
 // The player's own search.
 
+// The link to the albums list in the menu a search answers.
+const albumsLink = (its) => its.find((i) => /Album/i.test(attr(i, "browseKey")) || /^Albums?$/i.test(attr(i, "text")));
 // Collects albums from a search result list, split into sections (3 read in parallel, like All) or not (then its
 // answer is used directly).
 async function searchAlbums(key) {
@@ -4515,7 +4531,7 @@ async function search() {
       const its = items(await browse(x.searchKey, v));
       const direct = its.filter((i) => attr(i, "type") === "album").map(toAlbum);
       if (direct.length) return [direct, []];
-      const link = (title || artist) && its.find((i) => /Album/i.test(attr(i, "browseKey")) || /^Albums?$/i.test(attr(i, "text")));
+      const link = (title || artist) && albumsLink(its);
       const comp = composer && its.find((i) => /:Composer\//.test(attr(i, "browseKey")));
       return Promise.all([link ? searchAlbums(attr(link, "browseKey")) : [], comp ? composerAlbums(attr(comp, "browseKey")) : []]);
     })), artist ? libAllAlbums() : []]);

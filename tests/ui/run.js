@@ -2766,7 +2766,7 @@ test("POP-13 track list or songs fail", async (t) => {
 
 test("POP-22 empty track list: message, not kept in the session cache", async (t) => {
   await t.all();
-  t.player.state.overrides.push({ match: /MG\/LocalMusic-Album/, body: '<browse type="tracks"></browse>', times: 1 });
+  t.player.state.overrides.push({ match: /MG\/LocalMusic-Album/, body: '<browse type="tracks"></browse>', times: 2 });
   await openAlbumBy(t, "x.key === a.key", TD.ALB_LIB);
   await t.page.waitForFunction(() => /No tracks/.test(document.querySelector("#tracks").textContent));
   eq(await t.page.$$eval("#tracks li.tr", (x) => x.length), 0, "no track rows");
@@ -2776,6 +2776,16 @@ test("POP-22 empty track list: message, not kept in the session cache", async (t
   await openLibAlbum(t);
   eq(t.reqs(/^\/Browse.*MG\/LocalMusic-Album/).length, n + 1, "opened again: track list requested again");
   eq(await trackRows(t), TD.TRK.map(trackRow), "tracks shown");
+});
+
+test("POP-25 album keys answer nothing until albums are listed: tracks shown at the first click", async (t) => {
+  await t.all();
+  t.player.state.albumsLocked = true; // e.g. a rescan while the grid is shown
+  const n = t.reqs(/^\/Browse.*MG\/LocalMusic-Album/).length;
+  await openLibAlbum(t);
+  eq(await trackRows(t), TD.TRK.map(trackRow), "tracks shown");
+  eq(t.reqs(/^\/Browse.*MG\/LocalMusic-Album/).length, n + 2, "track list requested once more");
+  ok(!(await t.page.$("#apidlg[open]")), "no error popup");
 });
 
 test("POP-23 popup shows no cover and no colour of the album opened before", async (t) => {
