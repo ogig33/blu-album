@@ -176,7 +176,7 @@ GET /Status?timeout=<seconds>&etag=<etag>
 | `infourl`, `lyricsid` | values for [`/Info`](#get-info) |
 | `fn` | file / item id |
 | `isFavourite` | `1` = the playing track is a favourite |
-| `streamUrl` | present: not playing from the queue (no `song`, shuffle, repeat, skip) |
+| `streamUrl` | present: not playing from the queue (no shuffle, repeat, skip). `song` may still be there without a meaning: `0` for the input HDMI ARC |
 | `actions` > `action` (`name`, `url`, `icon`, `text`, `notification`, `state`) | radio actions, see [`/Action`](#get-action) |
 | `sleep` | minutes left on the sleep timer |
 | `groupName`, `groupVolume` | only on the primary player of a group |
