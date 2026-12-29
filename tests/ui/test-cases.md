@@ -19,7 +19,7 @@ Every function of the app (`blualbum.html`) as a test case, grouped into test bl
 | SRC | 4.2 Music sources | Source detection, one switch per source, stored per player | 6 | 3 | 1 |
 | CHP | 4.3 Chips & views | Chip row, All, Favourites, New, quality, genres, caching, outdated results, sort order, library changes | 22 | 14 | 9 |
 | GRD | 4.4 Album grid | Tiles, rows near the screen, random album tile, hover buttons, status line, loading the covers | 16 | 10 | 3 |
-| FAV | 4.5 Favourites | Heart on the cover, toggling via the player, no local favourites | 6 | 5 | 2 |
+| FAV | 4.5 Favourites | Star on the cover, toggling via the player, no local favourites | 6 | 5 | 2 |
 | ART | 4.6 Artist links | Album artist and track artist links search the artist like a typed search (several artists, separators, track artists) | 3 | 1 | 1 |
 | POP | 4.7 Album popup | Details, technical data, track list, playing a track, closing, cover in full screen | 22 | 11 | 4 |
 | SRH | 4.8 Search | Player search, albums of found composers, groups by album title / artist / composer, search areas, search button, typing rules, empty field, errors | 14 | 4 | 3 |
@@ -112,7 +112,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| CHP-01 | Chip row | Connect (quality and genre chips switched on, as in most tests) | Order: All, Favourites (heart icon), New, Playlists, separator, HD, CD, MQA, separator, genres of TD-GEN sorted A–Z (decade chips off by default) | read | local |
+| CHP-01 | Chip row | Connect (quality and genre chips switched on, as in most tests) | Order: All, Favourites (star icon), New, Playlists, separator, HD, CD, MQA, separator, genres of TD-GEN sorted A–Z (decade chips off by default) | read | local |
 | CHP-02 | Default view Favourites | Connect | Favourites chip pressed; tiles = albums of TD-FAV (count and titles); request `/library/v1/Albums?…category=FAVOURITES` per source | read | local |
 | CHP-03 | No favourites | Fixture 12 without albums | Status line "No favourites yet." | – | – |
 | CHP-04 | New | Click **New** | Tiles = TD-NEW library albums (newest first) followed by the USB albums; status "N albums recently added, newest first"; at most 200 per source | read | local |
@@ -133,7 +133,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | CHP-19 | Outdated failure of All | Delayed HTTP 500 for All (sections, albums); meanwhile click New. All failing while selected | New stays, no error popup. Selected All: the error stays in the status line | – | – |
 | CHP-20 | Outdated source selection | Delayed failure of Favourites or delayed answer of CD; meanwhile open the sources again | No error over the new selection; old list not in its cache | – | local |
 | CHP-21 | Sort order of the album views | App defaults; default view Favourites; choose every sort order; All with "Year, newest first" and "Year, oldest first"; New; search and clear; Playlists; reload + connect | Select at the right of the status line, options of `SORTS`, default "Random" (every album of the view); album title A–Z / Z–A, album artist A–Z / Z–A (an artist's albums by year), year newest / oldest first (albums without a year last), equal values by album title; status line unchanged; stored (`sort`). Album artist and year orders: the tiles show "<year> · <artist>" (without a year only the artist), other orders only the artist; years of Favourites and All from `/library/v1/Albums?service=<svc>&section=all` (1 request per source, once), years = TD-YEARS. New: newest first, select disabled with "Newest added". Hidden in the search results and in Playlists, shown again after clearing the search; after reload + connect the stored order | read | – |
-| CHP-22 | Library changed | CD and Favourites; another client changes a favourite (`mid` of `/Status` raised); CD again, own heart, New; rescan: `indexing` > 0 with the old `mid`, then 0 with a new one; window focused | Session caches dropped (CD not cached); genre chips and playlists read again; tiles and pressed chip unchanged. Own heart: caches kept. Rescan: caches kept while indexing, dropped with the new `mid`. No request `/library/v1/Albums?service=LocalMusic&section=all&length=1` | – | – |
+| CHP-22 | Library changed | CD and Favourites; another client changes a favourite (`mid` of `/Status` raised); CD again, own star, New; rescan: `indexing` > 0 with the old `mid`, then 0 with a new one; window focused | Session caches dropped (CD not cached); genre chips and playlists read again; tiles and pressed chip unchanged. Own star: caches kept. Rescan: caches kept while indexing, dropped with the new `mid`. No request `/library/v1/Albums?service=LocalMusic&section=all&length=1` | – | – |
 
 ### 4.4 Album grid (GRD)
 
@@ -145,7 +145,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | GRD-04 | Random album: add last | Click the add button of the random tile | `addAll-last` URL of one album of the view (`where=last`); toast "Added to queue: …"; album without that URL: toast "Could not add …" | write | – |
 | GRD-05 | No random tile for search results and empty lists | Search; empty view | No random tile | – | – |
 | GRD-06 | Rows near the screen | New rendered ten times over; scroll to the end; back to the top | Fewer tiles in the grid than albums, the first ones in order; every tile with `role=listitem`, `aria-setsize` = albums + random tile, `aria-posinset` its position; the grid as high as all rows; at the end the last album on the screen, the last tiles in order; at the top the random tile again | read | local |
-| GRD-07 | Hover buttons | Hover a library tile | Play, add last and heart visible | read | local |
+| GRD-07 | Hover buttons | Hover a library tile | Play, add last and star visible | read | local |
 | GRD-08 | Play an album | Click play on a tile | The album's play URL (`/Add?playnow=1…`); toast "Playing: <title>" | write | local |
 | GRD-09 | Add an album last | Click add on a tile | `addAll-last` URL with `where=last`; toast "Added to queue: <title>" | write | – |
 | GRD-10 | Long title and artist | Mock favourites with a title and an artist longer than a tile; hover the tile, leave it; again with reduced motion | Title and artist one line each, cut lines fade out (`.cut`), short lines not cut; hover (after 300 ms) scrolls both cut lines, leaving stops it; reduced motion: no scrolling, full text as tooltip | – | – |
@@ -161,11 +161,11 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| FAV-01 | Favourite shows a filled heart | Favourites view, hover the first tile | Heart `aria-pressed=true`, label "Remove from favourites: <title>" | read | – |
-| FAV-02 | Remove a favourite | Click the filled heart | `/DeleteFavourite?…` sent; toast "Removed from favourites"; heart empty; context menu read again without `isFavourite=1` | write | local |
-| FAV-03 | Add a favourite | Library album that is no favourite (e.g. from TD-ALL), click the empty heart | `/AddFavourite?…`; toast "Added to favourites"; heart filled; context menu read again with `isFavourite=1` | write | local |
-| FAV-04 | USB album has no heart | New view, hover TD-ALB-USB | Heart hidden | read | – |
-| FAV-05 | Failed toggle | Mock answers HTTP 500 for `/DeleteFavourite` | Popup "The player command did not succeed" with the `/DeleteFavourite` request; heart unchanged | – | – |
+| FAV-01 | Favourite shows a filled star | Favourites view, hover the first tile | Star `aria-pressed=true`, label "Remove from favourites: <title>" | read | – |
+| FAV-02 | Remove a favourite | Click the filled star | `/DeleteFavourite?…` sent; toast "Removed from favourites"; star empty; context menu read again without `isFavourite=1` | write | local |
+| FAV-03 | Add a favourite | Library album that is no favourite (e.g. from TD-ALL), click the empty star | `/AddFavourite?…`; toast "Added to favourites"; star filled; context menu read again with `isFavourite=1` | write | local |
+| FAV-04 | USB album has no star | New view, hover TD-ALB-USB | Star hidden | read | – |
+| FAV-05 | Failed toggle | Mock answers HTTP 500 for `/DeleteFavourite` | Popup "The player command did not succeed" with the `/DeleteFavourite` request; star unchanged | – | – |
 | FAV-06 | No local favourites | After FAV-02 / FAV-03 | No `fav:` key in localStorage | write | – |
 
 ### 4.6 Artist links (ART)
@@ -182,7 +182,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 |---|---|---|---|---|---|
 | POP-01 | Open from the cover or the title | Click the cover of TD-ALB-LIB; close; click its title | Popup with cover, title, artist link, source in the footer line (icon of the player from the `image` of TD-SRC, inverted in the light design, + source name of TD-SRC); "Loading tracks …" until the tracks arrive | – | – |
 | POP-02 | Track list | Popup of TD-ALB-LIB | One row per track of TD-TRK: number without dot in its own column, some space, title, duration m:ss; no summary line above the tracks, no disc header; total time of TD-TRK in the album details (`#dlen`); year on its own line below the artist; request `/Browse` with `withContextMenuItems=0` | read | local |
-| POP-03 | No action buttons, no genre line | Popup open | No play / queue / heart button; no genre line | read | – |
+| POP-03 | No action buttons, no genre line | Popup open | No play / queue / star button; no genre line | read | – |
 | POP-04 | Year | Popup of TD-ALB-LIB | Year = `date` of TD-SONGS on its own line below the artist; different years shown as range "first–last" | read (part) | local |
 | POP-05 | Quality tag and technical data (lossless) | Popup of TD-ALB-LIB | Tag from `quality` (cd → CD, hd/hr → HD, mqa → MQA, dolby → Dolby) before the data line "<format> · <bits> bit / <kHz> kHz · <Mono/Stereo/n ch> · Ø <avg bitrate> kbit/s", all computed from TD-SONGS | read | – |
 | POP-06 | Lossy album (MP3) | Popup of TD-ALB-USB | Tag "MP3"; data line without bit depth | read | – |
@@ -294,7 +294,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| PLS-01 | Playlists chip and view | Connect; click the Playlists chip | Chip "Playlists" (text) right after New, tooltip "BluOS and library playlists". Click: chip pressed, playlists read again; status line "N BluOS playlists", grid line "N library playlists"; random playlist tile ("from N playlists" of both groups), then the tiles of TD-PL and TD-LPL in the player's order with cover, name and "Playlist" (no artist link). Hover: BluOS playlist play, add, delete; library playlist play, add, heart | read | local |
+| PLS-01 | Playlists chip and view | Connect; click the Playlists chip | Chip "Playlists" (text) right after New, tooltip "BluOS and library playlists". Click: chip pressed, playlists read again; status line "N BluOS playlists", grid line "N library playlists"; random playlist tile ("from N playlists" of both groups), then the tiles of TD-PL and TD-LPL in the player's order with cover, name and "Playlist" (no artist link). Hover: BluOS playlist play, add, delete; library playlist play, add, star | read | local |
 | PLS-02 | Play a playlist | Play button of a playlist tile | Its play URL (`/Load…` or the "play" action of the context menu); toast "Playing playlist: <name>"; open queue reloaded after 1.5 s if the playlist id did not change | write (part) | – |
 | PLS-03 | Player without playlists | Top menu without the playlists link, no library playlists; top menu without the playlists link only | None: no Playlists chip, statistics without "Playlists"; library playlists only: chip, status line "N library playlists", no group line, the tiles of TD-LPL | – | – |
 | PLS-04 | Chip survives a source change | Switch a source off and on | The Playlists chip again right after New | read | – |
@@ -306,7 +306,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 | PLS-10 | Delete a playlist | Delete button (trash icon) of a playlist tile (real player: `__blualbum_test_list__`, saved for the test), confirm in the question popup | Button label "Delete playlist <name>"; question names it, button "Delete"; the "delete" action of its context menu (`/Delete?name=<name>&service=BluOS`); toast "Deleted playlist “<name>”"; playlists reloaded, its tile gone | write | local |
 | PLS-11 | Delete cancelled / failed | Cancel the question popup; mock answers with `<error>` | Cancel: no request, all tiles stay; failure: popup "Deleting the playlist did not succeed" | read (part) | – |
 | PLS-12 | Random playlist | Playlists view: play button, add button of the random playlist tile | Play: label "Play a random playlist", the play URL of a playlist of TD-PL or TD-LPL, toast "Playing playlist: <name>"; add: its `add-last` URL, toast "Added to queue: <name>" | write | – |
-| PLS-13 | Favourite a library playlist | Favourites; Playlists view, heart of the first playlist of TD-LPL (mock: no favourite); Favourites; Playlists, click again; Favourites | Favourites without a group line. Empty heart, label "Add to favourites: <name>"; click: `/AddFavourite?playlistid=…&service=LocalMusic` of its context menu, toast "Added to favourites", heart filled, context menu read again with `isFavourite=1`. Favourites: the albums, then the group line "1 library playlist in favourites" and the playlist's tile; random tile "Random album"; no playlist request. Again: `/DeleteFavourite?playlistid=…`, toast "Removed from favourites", heart empty; Favourites without the group | – | – |
+| PLS-13 | Favourite a library playlist | Favourites; Playlists view, star of the first playlist of TD-LPL (mock: no favourite); Favourites; Playlists, click again; Favourites | Favourites without a group line. Empty star, label "Add to favourites: <name>"; click: `/AddFavourite?playlistid=…&service=LocalMusic` of its context menu, toast "Added to favourites", star filled, context menu read again with `isFavourite=1`. Favourites: the albums, then the group line "1 library playlist in favourites" and the playlist's tile; random tile "Random album"; no playlist request. Again: `/DeleteFavourite?playlistid=…`, toast "Removed from favourites", star empty; Favourites without the group | – | – |
 
 ### 4.13 Settings panel (SET)
 

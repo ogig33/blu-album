@@ -226,7 +226,7 @@ request("E18 Album list without context menus", {
   async pre(req) {
     // Candidate for All, genre and search lists: albums without the inline context menus (about a
     // third of the data). The grid needs playURL (play), browseKey (popup), contextMenuKey (menu on
-    // demand for add to queue / favourite) and the favourite state for the heart.
+    // demand for add to queue / favourite) and the favourite state for the star.
     // List: the album section of the first favourite (A12); its key is the first section key of A06
     // with the section letter of the favourite (section lists mark favourites).
     const H = "http://" + env.host + ":11000";

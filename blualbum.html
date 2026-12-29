@@ -1576,7 +1576,7 @@ button.card.ar:hover span,
   border: 0;
   box-shadow: var(--sh1);
 }
-/* the play symbol 20 px, the others (add, heart, delete) 16 px */
+/* the play symbol 20 px, the others (add, star, delete) 16 px */
 .play svg {
   width: 20px;
   height: 20px;
@@ -1595,7 +1595,7 @@ button.card.ar:hover span,
 .play.favc[hidden] {
   display: none;
 }
-/* Delete button of a playlist tile: where an album has its heart */
+/* Delete button of a playlist tile: where an album has its star */
 .play.delp {
   right: 80px;
 }
@@ -2172,7 +2172,7 @@ dialog * {
  *   7. Albums from /library/v1/Albums  New, favourites, quality and year lists from the library endpoint.
  *   8. Views                           What the chips show: genre, All, New, Favourites, quality, decade, artist; their sort order.
  *   9. Album grid                      The rows of album tiles near the screen, loading their covers, the random album tile.
- *  10. Favourites                      Favourite state and toggling for the heart on the cover.
+ *  10. Favourites                      Favourite state and toggling for the star on the cover.
  *  11. Popups                          Album popup and the popup for unsuccessful player answers.
  *  12. Playlists                       BluOS and library playlists: the Playlists chip, its tiles (play, add, delete), track lists.
  *  13. Queue panel                     Play queue: list, reordering, pinning, shuffle, repeat, save as playlist, clear.
@@ -2262,10 +2262,10 @@ const ICON_REMOVE = strokeIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6
 const ICON_TRASH = strokeIcon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
 // Playlist icon (queue button): list with a music note.
 const ICON_PLAYLIST = strokeIcon('<path d="M3 4h12M3 8.75h12M3 13.5h8.5M3 18.25h5" stroke-width="2"/><ellipse cx="15.6" cy="18.3" rx="3.9" ry="3.2" transform="rotate(-22 15.6 18.3)" fill="currentColor" stroke="none"/><path d="M18.6 17.5V5.2" stroke-width="2"/><path d="M17.5 4.6 21.9 2.7c.5-.2 1 .1 1 .7v3.7c0 .5-.3.8-.8.9-1.4.3-2.6.9-3.4 1.7L17.5 9z" fill="currentColor" stroke="none"/>');
-// Heart (favourite button on a cover, Favourites chip). Favourites are managed only by the player: state and actions
-// come from the album's context menu (favourite-add / favourite-delete). Albums without these actions (e.g. on USB) have no heart.
-const HEART = '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>';
-const ICON_HEART = strokeIcon(HEART, 2);
+// Star (favourite button on a cover, Favourites chip). Favourites are managed only by the player: state and actions
+// come from the album's context menu (favourite-add / favourite-delete). Albums without these actions (e.g. on USB) have no star.
+const STAR = '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>';
+const ICON_STAR = strokeIcon(STAR, 2);
 
 /* ---------- Helpers ---------- */
 // DOM shorthand and element builder, safe localStorage, XML attributes and texts, formatting, status line and toast.
@@ -2599,7 +2599,7 @@ async function api(path, { signal, timeout = signal ? 0 : REQUEST_TIMEOUT } = {}
 // <mid> of every /Status answer is the version of the library index (= root id of the /library/v1 answers of the
 // library): it changes when a rescan ends and with every favourite added or removed, and the long poll answers at once
 // (API tests P24, M41). A new version drops what the session read from the library (libChanged()), except after the app's
-// own heart.
+// own star.
 function libVersion(id) {
   if (!id || id === libVer) return;
   const changed = libVer && !libOwn;
@@ -2804,7 +2804,7 @@ async function openSources() {
     if (hasAlbums) {
       nav.append(
         chip({ className: "sp", textContent: "All" }, loadAllAlbums),
-        chip({ className: "sp", innerHTML: strokeIcon(HEART, 2, ' width="16" height="16"'), title: "Favourites", "aria-label": "Favourites" }, loadFavourites),
+        chip({ className: "sp", innerHTML: strokeIcon(STAR, 2, ' width="16" height="16"'), title: "Favourites", "aria-label": "Favourites" }, loadFavourites),
         chip({ className: "sp nw", textContent: "New", title: "Recently added albums" }, loadNew),
         el("span", { className: "gap qcg" }),
         ...QUALITIES.map(([q, name, title]) => chip({ className: "sp qc", textContent: name, title }, (b) => loadQuality(b, q, name))),
@@ -3317,7 +3317,7 @@ function render(list, noRandom, years = false) {
 // Empties the grid: no window, no covers loading, no observers.
 function resetGrid() {
   const g = $("#grid");
-  win?.els.forEach((e, i) => forgetHeart(e, win.items[i]));
+  win?.els.forEach((e, i) => forgetStar(e, win.items[i]));
   stopCovers();
   [cutObs, coverObs].forEach((o) => o?.disconnect());
   cutObs = coverObs = win = null;
@@ -3407,9 +3407,9 @@ function rowAt(y) {
   }
   return Math.max(0, lo);
 }
-// A tile leaves the grid window: its cover is no longer loaded, its lines no longer observed, its heart forgotten.
+// A tile leaves the grid window: its cover is no longer loaded, its lines no longer observed, its star forgotten.
 function dropTile(e, a) {
-  forgetHeart(e, a);
+  forgetStar(e, a);
   e.querySelectorAll(".cov img").forEach((i) => {
     coverObs?.unobserve(i);
     coverNear(i, false);
@@ -3491,8 +3491,8 @@ function artistLine(a, year) {
     ? el("div", { className: "card static ar" }, mqLine(cutObs, "span", pre, artistLinks(a.a, "al")))
     : el("button", { className: "card ar", "aria-label": artistTitle(a.a), onclick: () => searchArtist(a.a) }, mqLine(cutObs, "span", pre, a.a));
 }
-// One grid tile: cover (opens details) with play / add-to-queue buttons and the heart, title, artist link
-// (a BluOS playlist: delete button instead of the heart; a playlist: the line "Playlist" instead of the artist).
+// One grid tile: cover (opens details) with play / add-to-queue buttons and the star, title, artist link
+// (a BluOS playlist: delete button instead of the star; a playlist: the line "Playlist" instead of the artist).
 // year: the album's year in front of the artist.
 function albumTile(a, year) {
   const cov = el("div", { className: "cov" }), isrc = gridCoverUrl(a.img);
@@ -3511,10 +3511,10 @@ function albumTile(a, year) {
     // Delete button of a BluOS playlist (its player menu offers "delete", no favourite)
     buttons.push(el("button", { className: "play delp", innerHTML: ICON_TRASH, title: "Delete playlist", "aria-label": "Delete playlist " + a.t, onclick: () => deletePlaylist(a) }));
   } else {
-    // Favourite heart (only for albums and library playlists whose player menu offers favourites)
-    const fh = el("button", { className: "play favc", innerHTML: ICON_HEART, onclick: () => toggleFav(a) });
-    coverHearts.set(a, fh);
-    paintHeart(fh, a);
+    // Favourite star (only for albums and library playlists whose player menu offers favourites)
+    const fh = el("button", { className: "play favc", innerHTML: ICON_STAR, onclick: () => toggleFav(a) });
+    coverStars.set(a, fh);
+    paintStar(fh, a);
     buttons.push(fh);
   }
   // Title and artist: one line each, text (or the artist links) in a .mq span that fitLines() scrolls
@@ -3563,27 +3563,27 @@ function randomTile(list) {
 }
 
 /* ---------- Favourites ---------- */
-// Favourite state and toggling for the heart on the cover (albums and library playlists).
+// Favourite state and toggling for the star on the cover (albums and library playlists).
 
 // {on, url}: current state and the URL for the next toggle.
 const favOf = (a) => a.menu["favourite-delete"] ? { on: true, url: a.menu["favourite-delete"] } : a.menu["favourite-add"] ? { on: false, url: a.menu["favourite-add"] } : { on: false, url: "" };
-// Heart buttons on covers per album object, repainted after every change.
-const coverHearts = new WeakMap();
-// The tile e of album a leaves the grid: its heart is no longer repainted (the album lives on in the view's list, so the
+// Star buttons on covers per album object, repainted after every change.
+const coverStars = new WeakMap();
+// The tile e of album a leaves the grid: its star is no longer repainted (the album lives on in the view's list, so the
 // entry would keep the whole tile in memory).
-const forgetHeart = (e, a) => {
-  if (e.contains(coverHearts.get(a))) coverHearts.delete(a);
+const forgetStar = (e, a) => {
+  if (e.contains(coverStars.get(a))) coverStars.delete(a);
 };
-const paintHeart = (b, a) => {
+const paintStar = (b, a) => {
   const f = favOf(a), t = f.on ? "Remove from favourites" : "Add to favourites";
   b.hidden = !f.url;
   b.setAttribute("aria-pressed", f.on);
   b.title = t;
   b.setAttribute("aria-label", t + ": " + a.t);
 };
-const repaintCoverHeart = (a) => {
-  const b = coverHearts.get(a);
-  if (b) paintHeart(b, a);
+const repaintCoverStar = (a) => {
+  const b = coverStars.get(a);
+  if (b) paintStar(b, a);
 };
 // Forgets the favourite action of the album's menu before the new one is set.
 const dropFav = (a) => {
@@ -3601,7 +3601,7 @@ async function refreshFav(a) {
     if (!Object.keys(m).length) return false;
     dropFav(a);
     Object.assign(a.menu, m);
-    repaintCoverHeart(a);
+    repaintCoverStar(a);
     return true;
   } catch (e) {
     apiFail("Reading the favourite state did not succeed", e);
@@ -3623,7 +3623,7 @@ async function toggleFav(a) {
   dropFav(a);
   // Until the menu is read again, the opposite action follows from the one just used
   a.menu[f.on ? "favourite-add" : "favourite-delete"] = f.on ? f.url.replace("/DeleteFavourite", "/AddFavourite") : f.url.replace("/AddFavourite", "/DeleteFavourite");
-  repaintCoverHeart(a);
+  repaintCoverStar(a);
   await refreshFav(a);
   return true;
 }
@@ -3647,7 +3647,7 @@ async function albumTracks(a) {
   return (await read())[0];
 }
 // Opens the album popup: details and the track list; for a playlist (a.pl) its tracks (playlistTracks()).
-// Play, add to queue and the favourite heart are on the cover in the grid, not in the popup.
+// Play, add to queue and the favourite star are on the cover in the grid, not in the popup.
 async function openAlbum(a) {
   zoomable(false); // until the new cover is loaded
   const dimg = $("#dimg"), cu = imgUrl(a.img, COVER_FULL);
@@ -3825,7 +3825,7 @@ async function readPlaylists() {
     const sig = (l) => l.map((p) => [p.t, p.img, p.play, favOf(p).on].join("\n")).join("\n\n"), changed = sig(list) !== sig(playlists);
     // statistic only when the player has BluOS playlists or library playlists
     plCount = playlistsKey || list.length ? list.length : null;
-    // Unchanged: the shown tiles keep their objects (a heart changes the favourite state of its object)
+    // Unchanged: the shown tiles keep their objects (a star changes the favourite state of its object)
     if (changed) playlists = list;
     renderLib();
     renderPlChip();
@@ -3835,7 +3835,7 @@ async function readPlaylists() {
   }
 }
 // The favourite library playlists (Favourites view): from the playlists of loadPlaylists() (no request of its own),
-// once the latest one has finished (on connect it runs with the Favourites view); their heart has the favourite state.
+// once the latest one has finished (on connect it runs with the Favourites view); their star has the favourite state.
 async function favPlaylists() {
   for (let p; p !== plLoad;) {
     p = plLoad;

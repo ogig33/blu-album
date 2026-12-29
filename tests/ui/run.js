@@ -1857,7 +1857,7 @@ test(
   },
 );
 
-test("CHP-22 library changed: session caches dropped, chips and playlists read again, the view stays; own heart, rescan", async (t) => {
+test("CHP-22 library changed: session caches dropped, chips and playlists read again, the view stays; own star, rescan", async (t) => {
   const check = /^\/library\/v1\/Albums\?service=LocalMusic&section=all&length=1$/;
   const cdCached = () => t.page.evaluate(() => "__q:cd" in cache);
   const cdAgain = async () => {
@@ -1883,7 +1883,7 @@ test("CHP-22 library changed: session caches dropped, chips and playlists read a
   ok(t.reqs(/key=BluOS:$/).length > lists, "playlists read again");
   eq(await t.tiles(), tiles, "the view stays");
   eq(await t.page.getAttribute('#az button[aria-label="Favourites"]', "aria-pressed"), "true", "chip stays pressed");
-  // Own heart: the next id is taken without dropping anything
+  // Own star: the next id is taken without dropping anything
   await cdAgain();
   const tile = "#grid .item:nth-child(2)";
   await t.page.hover(tile);
@@ -2096,13 +2096,13 @@ test(
 );
 
 test(
-  "GRD-07 cover hover buttons: play, add last, heart",
+  "GRD-07 cover hover buttons: play, add last, star",
   async (t) => {
     const tile = "#grid .item:nth-child(2)";
     await t.page.hover(tile);
     ok(await t.page.isVisible(tile + " .play:not(.addq):not(.favc)"), "play");
     ok(await t.page.isVisible(tile + " .addq"), "add last");
-    ok(await t.page.isVisible(tile + " .favc"), "heart");
+    ok(await t.page.isVisible(tile + " .favc"), "star");
   },
   R,
 );
@@ -2125,12 +2125,12 @@ test(
 
 // ---------- 4.5 Favourites (FAV) ----------
 test(
-  "FAV-01 favourite shows a filled heart",
+  "FAV-01 favourite shows a filled star",
   async (t) => {
     const tile = "#grid .item:nth-child(2)";
     const title = await t.page.textContent(tile + " .card:not(.ar) b");
     await t.page.hover(tile);
-    eq(await t.page.getAttribute(tile + " .favc", "aria-pressed"), "true", "filled heart");
+    eq(await t.page.getAttribute(tile + " .favc", "aria-pressed"), "true", "filled star");
     eq(await t.page.getAttribute(tile + " .favc", "aria-label"), "Remove from favourites: " + title, "label");
   },
   R,
@@ -2174,17 +2174,17 @@ test(
       TD.LIB,
     );
     ok(i > 1, "library album that is no favourite");
-    const heart = `#grid .item:nth-child(${i}) .favc`;
+    const star = `#grid .item:nth-child(${i}) .favc`;
     await t.page.hover(`#grid .item:nth-child(${i})`);
-    eq(await t.page.getAttribute(heart, "aria-pressed"), "false", "empty heart");
-    await t.page.click(heart);
+    eq(await t.page.getAttribute(star, "aria-pressed"), "false", "empty star");
+    await t.page.click(star);
     await t.waitToast("Added to favourites");
     eq(t.cmds(/^\/AddFavourite/).length, 1, "AddFavourite sent");
-    await t.page.waitForFunction((s) => document.querySelector(s).getAttribute("aria-pressed") === "true", heart);
+    await t.page.waitForFunction((s) => document.querySelector(s).getAttribute("aria-pressed") === "true", star);
     eq(t.reqs(/CM\/LocalMusic-Album.*isFavourite=1/).length, 1, "context menu read again with isFavourite=1");
     if (REAL) {
       // remove the favourite again
-      await t.page.click(heart);
+      await t.page.click(star);
       await t.waitToast("Removed from favourites");
     }
   },
@@ -2192,7 +2192,7 @@ test(
 );
 
 test(
-  "FAV-04 USB album has no heart",
+  "FAV-04 USB album has no star",
   async (t) => {
     await t.chip("New");
     await t.settle();
@@ -2200,19 +2200,19 @@ test(
     ok(i >= 0, "USB album in New");
     const tile = await scrollToTile(t, i);
     await t.page.hover(tile);
-    ok(!(await t.page.isVisible(tile + " .favc")), "heart hidden");
+    ok(!(await t.page.isVisible(tile + " .favc")), "star hidden");
   },
   U,
 );
 
-test("FAV-05 failed toggle: popup, heart unchanged", async (t) => {
+test("FAV-05 failed toggle: popup, star unchanged", async (t) => {
   t.player.state.overrides.push({ match: /^\/DeleteFavourite/, status: 500 });
   const tile = "#grid .item:nth-child(2)";
   await t.page.hover(tile);
   await t.page.click(tile + " .favc");
   const p = await t.apiPopup("The player command did not succeed");
   ok(/^\/DeleteFavourite\?/.test(p.u), "request: " + p.u);
-  eq(await t.page.getAttribute(tile + " .favc", "aria-pressed"), "true", "heart unchanged");
+  eq(await t.page.getAttribute(tile + " .favc", "aria-pressed"), "true", "star unchanged");
 });
 
 // ---------- 4.6 Artist links (ART) ----------
@@ -2498,7 +2498,7 @@ test(
         )
         .then((l) => l.filter((x) => !/^Search for /.test(x))),
       [],
-      "no play / queue / heart buttons in the popup",
+      "no play / queue / star buttons in the popup",
     );
     ok(!(await t.page.$("#dg")), "no genre line");
     const popupReqs = () =>
@@ -5005,7 +5005,7 @@ test(
       "cover of every playlist with an image",
     );
     await t.page.hover("#grid .item:nth-child(2)");
-    eq(await t.page.$$("#grid .item:nth-child(2) .favc"), [], "BluOS playlist: no heart");
+    eq(await t.page.$$("#grid .item:nth-child(2) .favc"), [], "BluOS playlist: no star");
     ok(await t.page.isVisible("#grid .item:nth-child(2) .delp"), "delete button");
     ok(await t.page.isVisible("#grid .item:nth-child(2) .addq"), "add button");
     ok(t.reqs(/key=BluOS:$/).length > n, "playlists read again");
@@ -5013,7 +5013,7 @@ test(
       const tile = await openTile(t, TD.LPL[0].text);
       await t.page.hover(tile);
       ok(await t.page.isVisible(tile + " .addq"), "library playlist: add button");
-      ok(await t.page.isVisible(tile + " .favc"), "library playlist: heart");
+      ok(await t.page.isVisible(tile + " .favc"), "library playlist: star");
       eq(await t.page.$$(tile + " .delp"), [], "library playlist: no delete button");
     }
   },
@@ -5304,12 +5304,12 @@ test(
   { ...W, needs: ["playlist"] },
 );
 
-test("PLS-13 library playlist: the heart adds and removes the favourite via the player, shown in Favourites", async (t) => {
+test("PLS-13 library playlist: the star adds and removes the favourite via the player, shown in Favourites", async (t) => {
   const p = TD.LPL[0],
     tile = await openTile(t, p.text),
-    heart = tile + " .favc",
+    star = tile + " .favc",
     pressed = (v) =>
-      t.page.waitForFunction(([s, x]) => document.querySelector(s).getAttribute("aria-pressed") === x, [heart, v]);
+      t.page.waitForFunction(([s, x]) => document.querySelector(s).getAttribute("aria-pressed") === x, [star, v]);
   // Favourites view: the tiles after the group line (null: no group line)
   const favGroup = async () => {
     await t.page.click("#az button[aria-label=Favourites]");
@@ -5332,9 +5332,9 @@ test("PLS-13 library playlist: the heart adds and removes the favourite via the 
   await openPlaylists(t);
   await t.page.evaluate(() => plLoad); // the playlists read again
   await t.page.hover(tile);
-  eq(await t.page.getAttribute(heart, "aria-pressed"), "false", "empty heart");
-  eq(await t.page.getAttribute(heart, "aria-label"), "Add to favourites: " + p.text, "label");
-  await t.page.click(heart);
+  eq(await t.page.getAttribute(star, "aria-pressed"), "false", "empty star");
+  eq(await t.page.getAttribute(star, "aria-label"), "Add to favourites: " + p.text, "label");
+  await t.page.click(star);
   await t.waitToast("Added to favourites");
   ok(
     /^\/AddFavourite\?playlistid=.+&service=LocalMusic$/.test(t.cmds(/^\/AddFavourite/)[0] || ""),
@@ -5355,7 +5355,7 @@ test("PLS-13 library playlist: the heart adds and removes the favourite via the 
   await t.page.evaluate(() => plLoad);
   await t.page.hover(tile);
   await pressed("true");
-  await t.page.click(heart);
+  await t.page.click(star);
   await t.waitToast("Removed from favourites");
   ok(/^\/DeleteFavourite\?playlistid=/.test(t.cmds(/^\/DeleteFavourite/)[0] || ""), "DeleteFavourite of its menu");
   await pressed("false");

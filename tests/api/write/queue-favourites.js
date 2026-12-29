@@ -962,7 +962,7 @@ request("P23 Favourite a library playlist and back (playlistid=)", {
     const browse = (key) => get("/Browse?key=" + encodeURIComponent(key));
     const menuOf = async (key) =>
       Object.fromEntries(tagsOf(await browse(key), "item").map((t) => [attr(t, "type"), attr(t, "actionURL")]));
-    // Like the heart of the app: the first library playlist that is no favourite; /AddFavourite?playlistid= of its context
+    // Like the star of the app: the first library playlist that is no favourite; /AddFavourite?playlistid= of its context
     // menu, the menu read again with &isFavourite=1 appended to the key (favourite-delete), /DeleteFavourite?playlistid=,
     // the menu without the flag (favourite-add). Changes no queue, runs without P01; skipped without a library playlist.
     const r = { skipped: true };

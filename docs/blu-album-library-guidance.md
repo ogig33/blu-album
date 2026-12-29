@@ -96,5 +96,5 @@ References:
 | The quality tag in the player bar changes between HD and MQA at the start of a track | The player recognises MQA only while it plays | None; it stays MQA after a few seconds |
 | Too many genre chips | Many different or very specific genres | Use one genre per album from a short list |
 | All discs of an album in one list | No `DISCNUMBER` tag | Add the disc number |
-| No heart on the albums of a USB drive | "USB Server Mode" off: the player offers no favourites for the drive | Turn "USB Server Mode" on, or move the albums to a network share |
+| No star on the albums of a USB drive | "USB Server Mode" off: the player offers no favourites for the drive | Turn "USB Server Mode" on, or move the albums to a network share |
 | "No genres found" when connecting | The player has not finished indexing | Wait, then reconnect |
