@@ -327,7 +327,7 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 
 | ID | Test case | Input | Expected output | Real player | Local |
 |---|---|---|---|---|---|
-| ABT-01 | Content | Open About | App logo (double note in a circle, text colour) above the app name, app name, "Version v<APP.version>", copyright line, GitHub link (`APP.repo`, new tab), no independence notice, player rows: room, BluOS version and API version of TD-VER | read | local |
+| ABT-01 | Content | Open About | App logo (double note in a circle, accent colour) above the app name, app name, "Version v<APP.version>", copyright line, GitHub link (`APP.repo`, new tab), no independence notice, player rows: room, BluOS version and API version of TD-VER | read | local |
 | ABT-02 | Statistics loaded on opening, once | Open About twice | No versions / statistics before opening; then `/GitVersion`, `/Version` and four section lists per source; none on the second opening | read | – |
 | ABT-03 | Statistic values | Open About | Albums = sum of the section counts (TD-SEC) of all sources; Artists / Songs / Composers summed per source; Genres = number of TD-GEN names; Playlists = number of TD-PL and TD-LPL; "…" while loading, "–" when not available | read (part) | – |
 | ABT-04 | Statistics reload after a source change | Open About, switch a source off, open again | Statistics loaded again for the new selection | read | – |
@@ -365,8 +365,8 @@ Built by `buildTD()` from the answers of the player the tests run against (mock:
 |---|---|---|---|---|---|
 | LAY-01 | Readable texts, no horizontal scrolling | Every cover size in every design; Day and Night with pinned queue and open popup | Contrast ≥ 4.5 (WCAG AA) of album titles, now playing title, queue titles and artists, track count of the queue, status line, text of the selected chip, popup title and tracks; first track 8 px or more below the close button; no horizontal scrolling | read | local |
 | LAY-02 | Keyboard and screen reader labels | Queue pinned; all visible controls; Tab on the chip row | Every control has a name (`aria-label`, text, title or label); chips have `aria-pressed`, switches `aria-checked`, menu, filter and queue button `aria-expanded`; the toast is a status message (`role="status"`, announced by screen readers); Tab moves to the next chip (Safari: Option-Tab, its default for buttons) | read | – |
-| LAY-03 | Favicon | Open the app (no connection) | `link rel="icon"` is an embedded SVG (`data:` URI, no request): double note knocked out of a circle, dark in light mode and cream in dark mode (`prefers-color-scheme`); the image loads; the tab shows it in Chrome, Edge and Firefox (Safari shows no favicon for `file://` pages) | read | – |
-| LAY-04 | Header logo | Open the app (no connection) | Settings button first, then the app logo (double note in a circle, text colour) left of the title "BluAlbum" | read | – |
+| LAY-03 | Favicon | Open the app (no connection) | `link rel="icon"` is an embedded SVG (`data:` URI, no request): double note knocked out of a circle, in the accent colour of the light / dark design (`prefers-color-scheme`); the image loads; the tab shows it in Chrome, Edge and Firefox (Safari shows no favicon for `file://` pages) | read | – |
+| LAY-04 | Header logo | Open the app (no connection) | Settings button first, then the app logo (double note in a circle, accent colour) left of the title "BluAlbum" | read | – |
 | LAY-05 | Covers that are not square | Mock covers 2:1 (grid, footer, full screen) and 1:2 (album popup) | Grid and footer: square frame, the cover whole in it (`object-fit: contain`). Popup and full screen: the square is only the bounding box, the cover keeps its aspect ratio and fills it in one direction, no frame around the square, the cover has its own shadow (no bands) | – | – |
 
 ### 4.18 Regression & session (REG)

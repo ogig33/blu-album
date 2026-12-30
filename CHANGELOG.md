@@ -6,6 +6,7 @@ All notable changes to BluAlbum. Versions follow [semantic versioning](https://s
 - Fix: a long queue appears faster while album covers are loading.
 - Fix: albums no longer open with an empty track list, e.g. after a library rescan.
 - Favourites: a star instead of the heart, as in the BluOS Controller app.
+- New colours: turquoise accent and logo instead of gold, cooler backgrounds in both designs.
 
 ## 0.16.0
 - Artist links: names are also split at "&", "+", "and", "with", "x", "feat.", "featuring", "vs.", ";" and " / "; the new setting "Split artist names" switches the split off.

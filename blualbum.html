@@ -9,8 +9,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>BluAlbum</title>
-<!-- Favicon: double note knocked out of a circle; dark in light mode, cream in dark mode (follows the system) -->
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><style>circle{fill:%23212225}@media (prefers-color-scheme:dark){circle{fill:%23dddad3}}</style><mask id='m'><rect width='32' height='32' fill='white'/><g fill='black'><ellipse cx='8.3' cy='26.5' rx='4.6' ry='3.4' transform='rotate(-20 8.3 26.5)'/><ellipse cx='22.3' cy='26.5' rx='4.6' ry='3.4' transform='rotate(-20 22.3 26.5)'/><rect x='10.5' y='11' width='2.6' height='15'/><rect x='24.5' y='9' width='2.6' height='17'/><path d='M10.5 10 27.1 8v4.6L10.5 14.6z'/></g></mask><circle cx='16' cy='16' r='15' mask='url(%23m)'/></svg>">
+<!-- Favicon: double note knocked out of a circle in the accent colour of the light / dark design (follows the system) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><style>circle{fill:%23349282}@media (prefers-color-scheme:dark){circle{fill:%2364b2a3}}</style><mask id='m'><rect width='32' height='32' fill='white'/><g fill='black'><ellipse cx='8.3' cy='26.5' rx='4.6' ry='3.4' transform='rotate(-20 8.3 26.5)'/><ellipse cx='22.3' cy='26.5' rx='4.6' ry='3.4' transform='rotate(-20 22.3 26.5)'/><rect x='10.5' y='11' width='2.6' height='15'/><rect x='24.5' y='9' width='2.6' height='17'/><path d='M10.5 10 27.1 8v4.6L10.5 14.6z'/></g></mask><circle cx='16' cy='16' r='15' mask='url(%23m)'/></svg>">
 <meta name="application-name" content="BluAlbum">
 <meta name="apple-mobile-web-app-title" content="BluAlbum">
 <style>
@@ -19,17 +19,17 @@
    the toggle in the settings panel forces data-theme="light" or "dark" (dark: the defaults, as the
    system block applies only without data-theme). */
 :root {
-  --bar:#18191b;
-  --bg:#212225;
-  --panel:#2c2d31;
-  --line:#3c3d42;
-  --ink:#dddad3;
-  --dim:#9c9ca2;
-  --acc:#d3b062;
-  --accink:#1c1709;
+  --bar:#151a1a;
+  --bg:#1d2323;
+  --panel:#283030;
+  --line:#384242;
+  --ink:#d8dddc;
+  --dim:#98a2a1;
+  --acc:#64b2a3;
+  --accink:#041a16;
   --plicon:none;
   /* accent as text, focus ring and icon hover (darker in the light design for contrast); error text */
-  --acct:#d3b062;
+  --acct:#64b2a3;
   --err:#ff8f8f;
   /* album popup in the colour of the cover: lightness of the tint (near the background, so every text token stays
      readable), at most this chroma (a grey, black or white cover gives no tint) */
@@ -42,39 +42,39 @@
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --bar:#e4e1d7;
-    --bg:#f4f2ed;
+    --bar:#dde5e3;
+    --bg:#f1f5f4;
     --panel:#fff;
-    --line:#d9d5ca;
+    --line:#cfd9d7;
     --ink:#1b1d24;
-    --dim:#5d6273;
-    --acc:#b8860b;
-    --accink:#1c1709;
+    --dim:#56656a;
+    --acc:#349282;
+    --accink:#041a16;
     --plicon:invert(1);
-    --acct:#8a6508;
+    --acct:#1c7063;
     --err:#b3261e;
     --tint:.94;
-    --sh1:0 1px 3px rgba(60, 45, 15, .3);
-    --sh2:0 4px 14px rgba(60, 45, 15, .2);
-    --sh3:0 16px 44px rgba(60, 45, 15, .3);
+    --sh1:0 1px 3px rgba(15, 50, 45, .3);
+    --sh2:0 4px 14px rgba(15, 50, 45, .2);
+    --sh3:0 16px 44px rgba(15, 50, 45, .3);
   }
 }
 :root[data-theme="light"] {
-  --bar:#e4e1d7;
-  --bg:#f4f2ed;
+  --bar:#dde5e3;
+  --bg:#f1f5f4;
   --panel:#fff;
-  --line:#d9d5ca;
+  --line:#cfd9d7;
   --ink:#1b1d24;
-  --dim:#5d6273;
-  --acc:#b8860b;
-  --accink:#1c1709;
+  --dim:#56656a;
+  --acc:#349282;
+  --accink:#041a16;
   --plicon:invert(1);
-  --acct:#8a6508;
+  --acct:#1c7063;
   --err:#b3261e;
   --tint:.94;
-  --sh1:0 1px 3px rgba(60, 45, 15, .3);
-  --sh2:0 4px 14px rgba(60, 45, 15, .2);
-  --sh3:0 16px 44px rgba(60, 45, 15, .3);
+  --sh1:0 1px 3px rgba(15, 50, 45, .3);
+  --sh2:0 4px 14px rgba(15, 50, 45, .2);
+  --sh3:0 16px 44px rgba(15, 50, 45, .3);
 }
 /* ---------- Design tokens (all designs) ----------
    Hover colours are mixed from the colour tokens above, so they follow the design. */
@@ -262,7 +262,7 @@ header .logo {
   width: 28px;
   height: 28px;
   flex: none;
-  fill: var(--ink);
+  fill: var(--acc);
 }
 /* Search, filter and queue button at the right end of the header */
 #sbtn {
@@ -1929,7 +1929,7 @@ dialog * {
   width: 56px;
   height: 56px;
   margin: 0 auto 10px;
-  fill: var(--ink);
+  fill: var(--acc);
 }
 #infodlg .abt h2 {
   margin: 0 0 6px;
@@ -1989,7 +1989,7 @@ dialog * {
 </style>
 </head>
 <body>
-<!-- App logo (header, about popup): the favicon's double note knocked out of a circle, in the text colour -->
+<!-- App logo (header, about popup): the favicon's double note knocked out of a circle, in the accent colour -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><mask id="logomask"><rect width="32" height="32" fill="white"/><g fill="black"><ellipse cx="8.3" cy="26.5" rx="4.6" ry="3.4" transform="rotate(-20 8.3 26.5)"/><ellipse cx="22.3" cy="26.5" rx="4.6" ry="3.4" transform="rotate(-20 22.3 26.5)"/><rect x="10.5" y="11" width="2.6" height="15"/><rect x="24.5" y="9" width="2.6" height="17"/><path d="M10.5 10 27.1 8v4.6L10.5 14.6z"/></g></mask><symbol id="logo" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" mask="url(#logomask)"/></symbol></defs></svg>
 <!-- Header: settings button, logo, title, search, queue button -->
 <header>
