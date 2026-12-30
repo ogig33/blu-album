@@ -359,7 +359,7 @@ GET /Add?service=<svc>&album=<album>&artist=<artist>&albumid=<id>&genre=<genre>&
 | `file` | single track (file) |
 | `composer` | all songs of a composer |
 | `category` | `FAVOURITES`: the favourite songs of the library |
-| `playnow` | `1` = play now, `-1` = only add |
+| `playnow` | `1` = play now, `-1` = only add (to an empty queue: also plays, see Notes) |
 | `where` | `next` (after the current track), `nextAlbum` (albums; despite its name also after the current track, not after the current album), `last` (end of the queue) |
 | `clear` | `0` in all "play now" requests |
 | `shuffle` | `1` = add shuffled, `0` = in order |
@@ -377,7 +377,7 @@ GET /Add?service=<svc>&album=<album>&artist=<artist>&albumid=<id>&genre=<genre>&
 | `length` | entries of the queue now |
 | `count` | entries added |
 | `id` | new queue id (= `pid` of `/Status`) |
-| `modified` | missing when an album is played with `playnow=1` |
+| `modified` | missing when an album is played with `playnow=1` and when the queue was empty |
 | `shuffle`, `repeat` | as in `/Status` |
 
 **Notes**
@@ -388,6 +388,7 @@ GET /Add?service=<svc>&album=<album>&artist=<artist>&albumid=<id>&genre=<genre>&
 - `shuffle=1` switches the queue's shuffle on (as [`/Shuffle`](#get-shuffle)); a later `/Add` without `shuffle` (e.g. a `playURL`) keeps it, so the new songs play shuffled as well.
 - With shuffle on, songs added with `where=last` are mixed among the entries after the playing one; `/Shuffle?state=0` puts them at the end, in their order.
 - Songs added while the last entry plays follow it without a stop in between.
+- An empty queue starts to play with every `/Add` (album, track, playlist; `where=last` and `nextAlbum`), also with `playnow=-1`, `playnow=0` or without `playnow`, and also after [`/Stop`](#get-stop). A [`/Pause`](#get-pause) right after it keeps the player paused at the start of the first song. A queue with entries stays paused or stopped.
 - Changes the queue id.
 
 ### `GET /Back`
