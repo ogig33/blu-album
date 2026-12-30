@@ -360,7 +360,7 @@ GET /Add?service=<svc>&album=<album>&artist=<artist>&albumid=<id>&genre=<genre>&
 | `composer` | all songs of a composer |
 | `category` | `FAVOURITES`: the favourite songs of the library |
 | `playnow` | `1` = play now, `-1` = only add |
-| `where` | `next` (after the current track), `nextAlbum` (after the current album), `last` (end of the queue) |
+| `where` | `next` (after the current track), `nextAlbum` (albums; despite its name also after the current track, not after the current album), `last` (end of the queue) |
 | `clear` | `0` in all "play now" requests |
 | `shuffle` | `1` = add shuffled, `0` = in order |
 | `listindex`, `nextlist`, `cursor` | `autoplayURL`: start at a track, fill the queue with the rest of the list |
