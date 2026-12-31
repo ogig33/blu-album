@@ -2740,6 +2740,9 @@ No parameters.
 
 - "Reindex music collection" in `/Settings`; the rescan runs in the background.
 - Progress: `indexing` of [`/Status`](#get-status) counts the files read and is `0` again at the end; then the library `id` changes (see [Library functions](#12-library-functions)).
+- `indexing` of `/Status` stays `0` for some seconds after the request (6 s measured); the first steps are smaller than 500, the last value is the number of all files. The long poll answers with every step.
+- An input that plays (HDMI ARC) goes on during the rescan.
+- **Old album entries stay after a rescan** (player bug): an album whose title or album artist changed in the tags gets a new entry, while the old one stays in `/library/v1/Albums` (also with `genre=`), with title, artist, year and its old number of tracks, but [`/library/v1/Songs`](#get-libraryv1songs) lists no song for it (241 of 2,197 albums; the 29,081 songs all belong to the others). `/Artwork` answers the one checked with 200 and a short XML text instead of an image. Leave out albums without songs.
 - With new or changed files the count may stand still for minutes before the end, and library requests may answer late meanwhile.
 - After the end, album keys may answer an empty menu until albums are listed again (see [`/Browse`](#get-browse)).
 
