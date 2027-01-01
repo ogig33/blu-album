@@ -448,11 +448,11 @@ GET /Play?seek=<seconds>&id=<n>&url=<encoded URL>&title=<name>&title1=<name>&ima
 |---|---|
 | `seek` | position in seconds within the current track (or within entry `id`) |
 | `id` | queue entry to play |
-| `url` | URL-encoded stream URL, or the `URL` of an input from [`/RadioBrowse?service=Capture`](#get-radiobrowse) (already encoded) |
+| `url` | URL-encoded stream URL, also an audio file on a web server in the local network, or the `URL` of an input from [`/RadioBrowse?service=Capture`](#get-radiobrowse) (already encoded) |
 | `inputTypeIndex` | input by type and number, e.g. `spdif-2` (BluOS ≥ 4.2.0) |
 | `inputIndex` | input by position, from 1, Bluetooth excluded (BluOS 3.8.0 – 4.2.0) |
-| `title`, `image` | name and icon of an input, sent with its `url` |
-| `title1` | name shown for a stream, e.g. a radio station |
+| `title`, `image` | name and icon of an input, sent with its `url`; `image` also for a stream (absolute URL) |
+| `title1` | name shown for a stream, e.g. a radio station; `title2` and `title3` are ignored |
 
 **Response format**
 
@@ -473,6 +473,12 @@ GET /Play?seek=<seconds>&id=<n>&url=<encoded URL>&title=<name>&title1=<name>&ima
 - `inputTypeIndex` also works for inactive inputs missing from `/RadioBrowse`; recommended. Types: `spdif` (optical), `analog`, `coax`, `bluetooth`, `arc`, `earc`, `phono`, `computer`, `aesebu`, `balanced`, `microphone`; numbering starts at 1 per type.
 - `inputIndex` is the position in `/Settings?id=capture&schemaVersion=32`; the official example writes `InputId`.
 - Radio examples: `/Play?url=TuneIn:s16252/e113900962/https://…&title1=…` (stream from `/RadioBrowse?c=selectStream`), `/Play?url=Airable:radio:https://…&title1=…&image=…`, `/Play?url=RadioParadise:/1:20/Mellow%20Mix&title1=…&image=…`.
+- File on a web server, e.g. `/Play?url=http%3A%2F%2F192.168.1.20%3A8080%2Fsong.flac&title1=…`:
+  - The player fetches the file itself with `GET`, after a seek with `Range`. FLAC and MP3 play; a WAV file (16 bit / 44.1 kHz, `audio/wav`) ends in `state=stop`.
+  - `/Status`: `state=stream`, `service=http`, `streamUrl` = the URL, `totlen`, `canSeek=1`, `streamFormat`, `quality`, no `actions`. `/Play?seek=`, `/Pause` and `/Play` (resume) work, `/Skip` does nothing to the stream.
+  - The queue stays as it is, the file does not enter it. At the end of the file the queue plays on; with an empty queue `state=stop`. `/Add` of an album to an empty queue ends the stream and plays the album, also with `playnow=-1`.
+  - A new `url` replaces the running one. No hand-over without a pause: the next file can only be sent after the end.
+  - The answer is always `<state>stream</state>`; a missing file shows only in `/Status`: `state=stop` and `notifyurl`.
 
 ### `POST /playurl`
 
